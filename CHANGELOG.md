@@ -37,6 +37,7 @@ Development version of grothlab/crepas.
 
 ### `Fixed`
 
+- `BAM_FLAGSTAT_MAPPED` now counts reads (`primary mapped`) instead of alignments (`mapped`). The flT1 and flT2 BAM files keep the secondary alignments of multimapping reads, so for the marks in `--use_flT2_as_total_ref` the read totals used for scaling, downsampling and input pooling were inflated (3.5 times in a SCAR-seq H3K27me3 library).
 - `--bam_downsampling_method min_exo_across` or `min_exo_by_type` without a spike-in genome downsampled no sample, so every step after downsampling was silently skipped; the pipeline now stops with an error.
 - Partition and RFD plots with the standard deviation ribbon (`*_plot_raw.sd.*`, `*_plot_smoothed.sd.*`) showing a second legend for the ribbons; lines and ribbons now share one legend.
 - Partition scatter plots of many samples (`PARTITION_PLOT_GROUP`) being unreadable: the figure had a fixed size, so the panels shrank and their titles, sample names and correlation labels were cut off. The figure now grows with the number of samples and experiment types, and the facet titles are smaller.

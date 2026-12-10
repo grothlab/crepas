@@ -25,7 +25,7 @@ process BAM_FLAGSTAT_MAPPED {
     def args3 = task.ext.args3 ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    TOTAL_READS=\$(rg ${args} '[0-9] mapped \\(' ${flagstat} | awk ${args2} '{print \$1}')
+    TOTAL_READS=\$(rg ${args} '[0-9] primary mapped \\(' ${flagstat} | awk ${args2} '{print \$1}')
     echo ${args3} \$TOTAL_READS > ${prefix}.txt
     """
 
