@@ -663,7 +663,7 @@ workflow CREPAS {
             def total_key = meta.ref_total_mapped_reads_key
             // Save the last filtering total mapped reads
             meta_clone.last_total_mapped_reads_key = total_key
-            if (antibody in params.use_flT2_as_total_ref.split(',').collect { it -> it.trim() }) {
+            if (params.use_flT2_as_total_ref && antibody in params.use_flT2_as_total_ref.split(',').collect { it -> it.trim() }) {
                 if (meta.flT2_total_mapped_reads) {
                     total_key = 'flT2_total_mapped_reads'
                 } else {

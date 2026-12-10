@@ -725,8 +725,7 @@
                 },
                 "use_flT2_as_total_ref": {
                     "type": "string",
-                    "default": "H3K9me3,H3K27me3",
-                    "description": "Comma-separated list of histone marks for which downsampling or normalization factors should be calculated using the total number of reads before the quality filtering in flT3. The total mapped reads after flT1 will be used if flT2 was not performed (i.e., when there is no spike-in splitting). For marks/antibodies not in this list the total mapped reads after flT3 will be used for normalization factor calculation.",
+                    "description": "Comma-separated list of histone marks (e.g. `H3K9me3,H3K27me3`) for which downsampling or normalization factors should be calculated using the total number of reads before the quality filtering in flT3. The total mapped reads after flT1 will be used if flT2 was not performed (i.e., when there is no spike-in splitting). For marks/antibodies not in this list the total mapped reads after flT3 will be used for normalization factor calculation.",
                     "fa_icon": "fas fa-chart-area"
                 },
                 "save_coverage_intermeds": {
