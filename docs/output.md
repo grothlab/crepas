@@ -315,27 +315,27 @@ The $\text{total mapped reads}$ values in the normalization formulae above are c
 
 - **RPM**:
   - ChIPs:
-    - If the antibody is in the list specified with `--rpm_use_flT2_total` (by default `"H3K9me3,H3K27me3"`), the total mapped reads value corresponds to raw total sequences **before** the final filtering step (flT3), which involves filtering of reads based on the mapping quality.
-    - If the antibody is not in the list specified with `--rpm_use_flT2_total`, the total mapped reads value corresponds to the number of reads **after** the final filtering step (flT3).
+    - If the antibody is in the list specified with `--use_flT2_as_total_ref` (empty by default), the total mapped reads value is the number of mapped reads after flT2 (flT1 without spike-in splitting), **before** the final filtering step (flT3), which involves filtering of reads based on the mapping quality. Multimapping reads are counted once.
+    - If the antibody is not in the list specified with `--use_flT2_as_total_ref`, the total mapped reads value corresponds to the number of reads **after** the final filtering step (flT3).
   - Inputs:
-    - If the antibody of the corresponding ChIP is in the list specified with `--rpm_use_flT2_total`, the total mapped reads value corresponds to raw total sequences **before** the final filtering step (flT3), which involves filtering of reads based on the mapping quality.
-    - If the antibody of the corresponding ChIP is not in the list specified with `--rpm_use_flT2_total`, the total mapped reads value corresponds to the number of reads **after** the final filtering step (flT3).
+    - If the antibody of the corresponding ChIP is in the list specified with `--use_flT2_as_total_ref`, the total mapped reads value is the number of mapped reads after flT2 (flT1 without spike-in splitting), **before** the final filtering step (flT3), which involves filtering of reads based on the mapping quality. Multimapping reads are counted once.
+    - If the antibody of the corresponding ChIP is not in the list specified with `--use_flT2_as_total_ref`, the total mapped reads value corresponds to the number of reads **after** the final filtering step (flT3).
 
 - **SRPM**:
   - ChIPs:
-    - If the antibody is in the list specified with `--srpm_use_flT2_total` (by default `"H3K9me3,H3K27me3"`), the total mapped reads value corresponds to raw total sequences **before** the final filtering step (flT3), which involves filtering of reads based on the mapping quality.
-    - If the antibody is not in the list specified with `--srpm_use_flT2_total`, the total mapped reads value corresponds to the number of reads **after** the final filtering step (flT3).
+    - If the antibody is in the list specified with `--use_flT2_as_total_ref` (empty by default), the total mapped reads value is the number of mapped reads after flT2 (flT1 without spike-in splitting), **before** the final filtering step (flT3), which involves filtering of reads based on the mapping quality. Multimapping reads are counted once.
+    - If the antibody is not in the list specified with `--use_flT2_as_total_ref`, the total mapped reads value corresponds to the number of reads **after** the final filtering step (flT3).
   - Inputs:
-    - If the antibody of the corresponding ChIP is in the list specified with `--srpm_use_flT2_total`, the total mapped reads value corresponds to raw total sequences **before** the final filtering step (flT3), which involves filtering of reads based on the mapping quality.
-    - If the antibody of the corresponding ChIP is not in the list specified with `--srpm_use_flT2_total`, the total mapped reads value corresponds to the number of reads **after** the final filtering step (flT3).
+    - If the antibody of the corresponding ChIP is in the list specified with `--use_flT2_as_total_ref`, the total mapped reads value is the number of mapped reads after flT2 (flT1 without spike-in splitting), **before** the final filtering step (flT3), which involves filtering of reads based on the mapping quality. Multimapping reads are counted once.
+    - If the antibody of the corresponding ChIP is not in the list specified with `--use_flT2_as_total_ref`, the total mapped reads value corresponds to the number of reads **after** the final filtering step (flT3).
 
 - **CISRPM**:
   - ChIPs:
-    - If the antibody is in the list specified with `--cisrpm_use_flT2_total` (by default `"H3K9me3,H3K27me3"`), the total mapped reads value corresponds to raw total sequences **before** the final filtering step (flT3), which involves filtering of reads based on the mapping quality.
-    - If the antibody is not in the list specified with `--cisrpm_use_flT2_total`, the total mapped reads value corresponds to the number of reads **after** the final filtering step (flT3).
+    - If the antibody is in the list specified with `--use_flT2_as_total_ref` (empty by default), the total mapped reads value is the number of mapped reads after flT2 (flT1 without spike-in splitting), **before** the final filtering step (flT3), which involves filtering of reads based on the mapping quality. Multimapping reads are counted once.
+    - If the antibody is not in the list specified with `--use_flT2_as_total_ref`, the total mapped reads value corresponds to the number of reads **after** the final filtering step (flT3).
   - Inputs:
-    - If the antibody of the corresponding ChIP is in the list specified with `--cisrpm_use_flT2_total`, the total mapped reads value corresponds to raw total sequences **before** the final filtering step (flT3), which involves filtering of reads based on the mapping quality.
-    - If the antibody of the corresponding ChIP is not in the list specified with `--cisrpm_use_flT2_total`, the total mapped reads value corresponds to the number of reads **after** the final filtering step (flT3).
+    - If the antibody of the corresponding ChIP is in the list specified with `--use_flT2_as_total_ref`, the total mapped reads value is the number of mapped reads after flT2 (flT1 without spike-in splitting), **before** the final filtering step (flT3), which involves filtering of reads based on the mapping quality. Multimapping reads are counted once.
+    - If the antibody of the corresponding ChIP is not in the list specified with `--use_flT2_as_total_ref`, the total mapped reads value corresponds to the number of reads **after** the final filtering step (flT3).
 
 ---
 

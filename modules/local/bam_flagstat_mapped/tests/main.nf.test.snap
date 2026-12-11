@@ -70,6 +70,47 @@
             "nextflow": "25.10.4"
         }
     },
+    "homo_sapiens - flagstat - secondary alignments": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "test",
+                        "single_end": false
+                    },
+                    "test.txt:md5,cb16caf3b4cc318123d590cdb750b9e3"
+                ]
+            ],
+            {
+                "versions_awk": [
+                    [
+                        "BAM_FLAGSTAT_MAPPED",
+                        "awk",
+                        "5.4.0"
+                    ]
+                ],
+                "versions_coreutils": [
+                    [
+                        "BAM_FLAGSTAT_MAPPED",
+                        "coreutils",
+                        "9.5"
+                    ]
+                ],
+                "versions_ripgrep": [
+                    [
+                        "BAM_FLAGSTAT_MAPPED",
+                        "ripgrep",
+                        "15.1.0"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-10T11:17:22.150837618",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
     "sarscov2 - flagstat": {
         "content": [
             [

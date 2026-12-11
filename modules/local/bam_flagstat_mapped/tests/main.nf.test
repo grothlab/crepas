@@ -46,6 +46,46 @@ nextflow_process {
 
     }
 
+    // This BAM file has 2 secondary alignments: the "mapped" line of its flagstat report counts 5642
+    // alignments, the "primary mapped" line 5640 reads, which is what the module must report
+    test("homo_sapiens - flagstat - secondary alignments") {
+
+        setup {
+            run("SAMTOOLS_FLAGSTAT") {
+                script "../../../nf-core/samtools/flagstat/main.nf"
+                process {
+                    """
+                    input[0] = [
+                        [ id:'test', single_end:false ], // meta map
+                        file(params.modules_testdata_base_path + 'genomics/homo_sapiens/illumina/bam/test.paired_end.sorted.bam', checkIfExists: true),
+                        file(params.modules_testdata_base_path + 'genomics/homo_sapiens/illumina/bam/test.paired_end.sorted.bam.bai', checkIfExists: true)
+                    ]
+                    """
+                }
+            }
+        }
+
+        when {
+            process {
+                """
+                input[0] = SAMTOOLS_FLAGSTAT.out.flagstat
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert path(process.out.txt[0][1]).text.trim() == '5640' },
+                { assert snapshot(
+                    process.out.txt,
+                    process.out.findAll { key, val -> key.startsWith('versions') }
+                    ).match() }
+            )
+        }
+
+    }
+
     test("sarscov2 - flagstat - stub") {
 
         options "-stub"

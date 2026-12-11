@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
 name: "bam_flagstat_mapped"
-description: Extract the total number of mapped reads from a samtools flagstat report
+description: Extract the number of mapped reads (primary alignments) from a samtools flagstat report
 keywords:
   - flagstat
   - mapped reads
@@ -10,9 +10,10 @@ keywords:
 tools:
   - gawk:
       description: |
-        This module uses ripgrep to pull the "mapped (" line out of a samtools flagstat
-        report, then GNU Awk (gawk) to extract the read count field, writing the total
-        number of mapped reads to a plain text file.
+        This module uses ripgrep to pull the "primary mapped (" line out of a samtools flagstat
+        report, then GNU Awk (gawk) to extract the read count field, writing the number
+        of mapped reads to a plain text file. Each read counts once, also when the BAM file
+        has secondary or supplementary alignments, which the "mapped (" line would count too.
       homepage: https://www.gnu.org/software/gawk/
       documentation: https://www.gnu.org/software/gawk/manual/gawk.html
       tool_dev_url: http://savannah.gnu.org/projects/gawk/
@@ -21,7 +22,7 @@ tools:
   - ripgrep:
       description: |
         ripgrep is a line-oriented search tool that recursively searches the current
-        directory for a regex pattern. Used here to find the "mapped (" line in a
+        directory for a regex pattern. Used here to find the "primary mapped (" line in a
         samtools flagstat report.
       homepage: https://github.com/BurntSushi/ripgrep
       documentation: https://github.com/BurntSushi/ripgrep
@@ -57,7 +58,7 @@ output:
             e.g. [ id:'test', single_end:false ]
       - "*.txt":
           type: file
-          description: Text file containing the total number of mapped reads parsed from the flagstat report
+          description: Text file containing the number of mapped reads (primary alignments) parsed from the flagstat report
           pattern: "*.txt"
           ontologies:
             - edam: "http://edamontology.org/format_2330" # Textual format
