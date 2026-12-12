@@ -55,10 +55,11 @@ process COLLECT_PARTITIONS {
     #   1. chromosome
     #   2. start
     #   3. end
-    #   4. bwaob_fwd_counts: Forward raw counts in bin
-    #   5. bwaob_rev_counts: Reverse raw counts in bin
-    #   6. bwaob_fwd_RPM: Forward RPMs in bin
-    #   7. bwaob_rev_RPM: Reverse RPMs in bin
+    #   4. bwaob_fwd_counts: Forward coverage summed over the bin
+    #   5. bwaob_rev_counts: Reverse coverage summed over the bin
+    #   6. bwaob_fwd_RPM: Forward normalized coverage in bin (input-subtracted for the input-subtracted partitions;
+    #      for the input ratio-corrected partitions, the normalized coverage of the sample, not the ratios)
+    #   7. bwaob_rev_RPM: Reverse normalized coverage in bin (as column 6)
     #   8. RFD_raw: Raw partition or RFD score
     #   9. RFD_smooth: Smoothed partition or RFD score
     #  10. RFD_deriv: Value of the derivative of the partition/RFD at this bin

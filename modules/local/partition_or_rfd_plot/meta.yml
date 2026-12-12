@@ -37,7 +37,7 @@ input:
         pattern: "*.{tsv,bed}"
     - minusinput:
         type: file
-        description: Optional input-corrected partition table(s) (12-column)
+        description: Optional input-corrected partition table(s) (12-column). Columns 6-7, used for `--rpm_cutoff`, are the input-subtracted normalized coverage in input-subtracted tables, and the normalized coverage of the sample in input ratio-corrected tables
         pattern: "*.{tsv,bed}"
     - rfd_files:
         type: file

@@ -873,7 +873,78 @@ First, non-overlapping genomic windows are generated. The size of the windows is
 
 ### Normalization of the average coverage
 
-### Substraction of stranded input signal
+The window coverage of each library is normalized so that it adds up to one million over all windows of both strands: one pseudocount is added to every window of each strand, and the values are divided by the total (`PARTITION_LIBRARY_SIZE`). The sample and its stranded input are then on the same scale, whatever their sequencing depth.
+
+<details markdown="1" open>
+    <summary>Output files</summary>
+
+- `<aligner>/mergedLibrary/SCAR-seq/3_bwaob/` (with `--save_partition_intermeds`)
+  - `*.library_size.txt`: the total that the windows of a library are divided by.
+
+</details>
+
+### Correction for the stranded input signal
+
+Samples with a stranded input are corrected for it in two ways, and each correction gives its own partitions, tables and plots:
+
+- Subtraction (`*.smi.*` files): the normalized input is subtracted from the normalized sample in each window and strand, with the sample's normalized pseudocount as the lowest value.
+- Ratio (`*.soi.*` files, `PARTITION_SIGNAL_OVER_INPUT`): the normalized sample is divided by the normalized input in each window and strand. A pseudocount is added to the input, so that windows with little input coverage do not give huge ratios. It is set with `--partition_ratio_pseudocount` relative to the mean normalized value of a window (default 0.5, half the mean).
+
+<details markdown="1" open>
+    <summary>Output files</summary>
+
+- `<aligner>/mergedLibrary/SCAR-seq/4_soi/`
+  - `*.soi.tab`: the sample to input ratio of each window, per strand.
+
+</details>
+
+### Partition formulas
+
+The partitions are computed per window from these values:
+
+- $w$: a window of `--partition_window_size` bp (default 1000), and $W$ the number of windows in the genome.
+- $d$: a strand, forward ($F$) or reverse ($R$).
+- $c_{x,d}(w)$: the coverage of library $x$ on strand $d$, summed over the base pairs of window $w$ (`*.bwaob.*` files). The library $x$ is the sample ($s$) or its stranded input ($i$). Single-end reads are extended to `--partition_fragment_size` bp (default 250) and paired-end reads cover their whole fragment, so one read adds about one fragment length to the sum.
+
+**Normalization.** One pseudocount is added to every window and strand, and the values are divided by the library size $L_x$, so that the normalized values of a library add up to one million:
+
+$$L_x = \sum_{w=1}^{W} \sum_{d \in \{F,R\}} \left( c_{x,d}(w) + 1 \right)$$
+
+$$n_{x,d}(w) = 10^6 \times \frac{c_{x,d}(w) + 1}{L_x}$$
+
+The mean of $n_{x,d}(w)$ over all windows and both strands is $10^6 / 2W$, whatever the depth of the library.
+
+**Partition** of the sample, and **stranded input partition** of the input, from their own normalized values:
+
+$$P_s(w) = \frac{n_{s,F}(w) - n_{s,R}(w)}{n_{s,F}(w) + n_{s,R}(w)} \qquad P_i(w) = \frac{n_{i,F}(w) - n_{i,R}(w)}{n_{i,F}(w) + n_{i,R}(w)}$$
+
+$L_x$ cancels out, so these do not depend on the normalization: $P_s(w) = \frac{c_{s,F}(w) - c_{s,R}(w)}{c_{s,F}(w) + c_{s,R}(w) + 2}$.
+
+**Input-corrected partition by subtraction** (`*.smi.*`). The normalized input is subtracted from the normalized sample on each strand, with the normalized pseudocount of the sample, $10^6 / L_s$, as the lowest value:
+
+$$m_d(w) = \max\left( n_{s,d}(w) - n_{i,d}(w),\ \frac{10^6}{L_s} \right)$$
+
+$$P_{\text{smi}}(w) = \frac{m_F(w) - m_R(w)}{m_F(w) + m_R(w)}$$
+
+**Input-corrected partition by ratio** (`*.soi.*`). The normalized sample is divided by the normalized input plus a pseudocount $k$ on each strand. $k$ is `--partition_ratio_pseudocount` ($\kappa$, default 0.5) times the mean normalized value of a window and strand:
+
+$$k = \kappa \times \frac{10^6}{2W}$$
+
+$$r_d(w) = \frac{n_{s,d}(w)}{n_{i,d}(w) + k}$$
+
+$$P_{\text{soi}}(w) = \frac{r_F(w) - r_R(w)}{r_F(w) + r_R(w)}$$
+
+If the input has the same coverage on both strands ($n_{i,F}(w) = n_{i,R}(w)$), $P_{\text{soi}}(w) = P_s(w)$.
+
+For OK-seq, the replication fork directionality is computed like the partition with the strands swapped: $\text{RFD}(w) = \frac{n_{R}(w) - n_{F}(w)}{n_{R}(w) + n_{F}(w)}$.
+
+**Smoothing.** Each partition (or RFD) is averaged over the window and the $r$ = `--smooth_radius` (default 30) windows on each side, on the same chromosome:
+
+$$\bar{P}(w) = \frac{1}{2r + 1} \sum_{j = w - r}^{w + r} P(j)$$
+
+The $r$ windows at each end of a chromosome have no smoothed value (`NA`).
+
+**Tables and filters.** The partition tables (`6_collect/*.collect.tsv`, without a header line) have one row per window, with the coordinates in columns 1 to 3 and then: the coverage $c_{F}(w)$ and $c_{R}(w)$ of the sample, or of the input for the stranded input partition (columns 4 and 5, `fwd_counts` and `rev_counts` in the plot scripts); the normalized values $n_{x,F}$ and $n_{x,R}$, or $m_F$ and $m_R$ for the subtraction-corrected partition (columns 6 and 7, `fwd_RPM` and `rev_RPM`; the ratio-corrected tables have the sample's $n_{s,F}$ and $n_{s,R}$ here, not the ratios); the partition $P(w)$ (column 8, `RFD_raw`); and the smoothed partition $\bar{P}(w)$ (column 9, `RFD_smooth`). The `*.flT_by_counts.*` tables keep the windows with $c_{F}(w) > 0$ or $c_{R}(w) > 0$. The plots and the OK-seq initiation zone calling use the windows where `fwd_RPM` + `rev_RPM` $\geq$ `--partition_rpm_cutoff` (default 0.3).
 
 ### Partition and RFD plots around initiation zones
 
@@ -881,6 +952,7 @@ Partition (SCAR-seq, eSPAN) and RFD (OK-seq) values are plotted around initiatio
 
 - OK-seq: one run per sample, of its RFD around the initiation zones called from it (`7_rfd_to_iz/`).
 - SCAR-seq and eSPAN, one run per sample: its partitions, and when it has an input control also its stranded input and input-corrected partitions, together with the RFD table given with `--okseq_rfd_file`, around the initiation zones of `--initiation_zones`.
+  A sample with an input control has a second run (`*.soi.*` files), with the ratio-corrected partitions in place of the input-subtracted ones (see [Correction for the stranded input signal](#correction-for-the-stranded-input-signal)); the per-antibody runs below are made in the same two versions.
 - SCAR-seq and eSPAN, one run per antibody with all its samples (`<exp_type>_<antibody>`), unless `--skip_partition_group_plot` is set. The tests between samples are only made in these runs, and between several RFD tables, since they need at least two samples of the same kind.
 
 All plots use the windows within `--partition_plot_range` kb (default 100) of the initiation zone centres, after discarding initiation zones within `--partition_iz_rm_overlap_range` kb of each other and leaving out windows below `--partition_rpm_cutoff` RPM and blacklisted windows. Partition types (partition, input-corrected, stranded input) are shown as separate facets.
@@ -891,7 +963,7 @@ The example figures below are from mouse (mm39) SCAR-seq H3K27me3 of two clones 
     <summary>Output files</summary>
 
 - `<aligner>/mergedLibrary/[<multimapper>/]<exp_type>/[downsampled/]7_plots/[bRep_average/]<id>/`, where `<id>` is the sample, or `<exp_type>_<antibody>` for the runs per antibody. The file names start with the name of the plotted table, ending in `.partition` or `.RFD`.
-  - Profile plots, partition or RFD against the distance from the initiation zone centre, one line per sample. When partitions are plotted, the RFD tables are drawn in grey in every facet, with a different line type each. The distance of each bin is counted from the bin that contains the initiation zone, so that every initiation zone contributes to every point of the profile (`--align_dist_to_bins`).
+  - Profile plots (`profile/`), partition or RFD against the distance from the initiation zone centre, one line per sample. When partitions are plotted, the RFD tables are drawn in grey in every facet, with a different line type each. The distance of each bin is counted from the bin that contains the initiation zone, so that every initiation zone contributes to every point of the profile (`--align_dist_to_bins`).
     - `*_plot_raw.{pdf,png}`: mean of the raw values across initiation zones.
 
       ![Profile plot of the mean raw partition and RFD values](images/partition_rfd_profile_raw.png)
@@ -906,7 +978,7 @@ The example figures below are from mouse (mm39) SCAR-seq H3K27me3 of two clones 
 
       ![Profile plot of the mean smoothed values with the SD ribbon](images/partition_rfd_profile_smoothed_sd.png)
 
-    - `*_plot_raw.iqr.{pdf,png}` and `*_plot_smoothed.iqr.{pdf,png}`: median line with the interquartile range across initiation zones, which describes bounded and skewed values better than the SD. With few reads per window, raw values are often close to -1 or 1, so the raw interquartile range mostly shows counting noise, as in the input-corrected facet below.
+    - `*_plot_raw.iqr.{pdf,png}` and `*_plot_smoothed.iqr.{pdf,png}` (`quantile/`): median line with the interquartile range across initiation zones, which describes bounded and skewed values better than the SD. With few reads per window, raw values are often close to -1 or 1, so the raw interquartile range mostly shows counting noise, as in the input-corrected facet below.
 
       ![Profile plot of the median raw values with the interquartile range](images/partition_rfd_profile_raw_iqr.png)
 
@@ -916,13 +988,13 @@ The example figures below are from mouse (mm39) SCAR-seq H3K27me3 of two clones 
 
       ![GAM fit of the mean smoothed partition and RFD values](images/partition_rfd_profile_smoothed_gam.png)
 
-    - `*_mean_values.tsv` and `*_quantile_values.tsv`: the plotted means, SDs, medians and quartiles per sample and distance.
+    - `*_mean_values.tsv` (`profile/`) and `*_quantile_values.tsv` (`quantile/`): the plotted means and SDs, and medians and quartiles, per sample and distance.
 
-  - `*.scatter_plot.{pdf,png}`: smoothed RFD against smoothed partition per window, with a linear fit and the Spearman correlation, one panel per partition sample and type (`<prefix>.<rfd_name>.scatter_plot.*` when there are several RFD tables).
+  - `*.scatter_plot.{pdf,png}` (`scatter/`): smoothed RFD against smoothed partition per window, with a linear fit and the Spearman correlation, one panel per partition sample and type (`<prefix>.<rfd_name>.scatter_plot.*` when there are several RFD tables).
 
     ![Scatter plots of RFD against partition per window](images/partition_rfd_scatter.png)
 
-  - Violin plots of one value per initiation zone and sample:
+  - Violin plots (`violin/`) of one value per initiation zone and sample:
     - `*_violin_plot_raw.{pdf,png}`: partition and RFD values change sign across an initiation zone, so each initiation zone gets (mean downstream - mean upstream raw value) / 2, from the windows on each side within the plotted range (windows overlapping the initiation zone left out). Each violin has a median line and a box plot. The RFD tables are in a subplot of their own, on the same y scale. Every pair of partition samples (within each type) and every pair of RFD tables is compared with a paired test over the initiation zones, shown as brackets with stars (`ns`, `*` p <= 0.05, `**` p <= 0.01, `***` p <= 0.001, `****` p <= 0.0001, Holm-adjusted over the pairs). The test is the Wilcoxon signed-rank test, or a test of the mean paired difference with a Newey-West standard error with `--violin_test newey_west` in the module's `ext.args`, which allows for correlation between neighbouring initiation zones. With thousands of initiation zones even small differences are significant, so read the stars together with the differences in `*_violin_stats.tsv`: the two OK-seq tables below differ by only 0.0025 (median paired difference), yet with p < 1e-100.
 
       ![Violin plots of one value per initiation zone and sample, with paired tests](images/partition_rfd_violin.png)
@@ -930,7 +1002,7 @@ The example figures below are from mouse (mm39) SCAR-seq H3K27me3 of two clones 
     - `*_violin_values.tsv`: the value of each initiation zone and sample, with the number of windows on each side.
     - `*_violin_stats.tsv`: for each pair, the number of initiation zones, the medians, the median and mean paired differences, and the p-values.
 
-  - Profile difference plots, comparing the whole profiles of each pair of samples:
+  - Profile difference plots (`profile_difference/`), comparing the whole profiles of each pair of samples:
     - `*_profile_difference_plot_raw.<set>.{pdf,png}`: mean paired difference between two samples (same initiation zone and distance) against the distance, with its 95% confidence interval, one panel per pair and one file per set of compared samples: each partition type (`partition`, `partition_input_corrected`, `stranded_input_partition`) and the RFD tables (`RFD`). Sets with more than 60 pairs are split into numbered parts of at most 60 pairs, `*_profile_difference_plot_raw.<set>.part<N>.{pdf,png}`. The raw values of each initiation zone are averaged in bins of the distance axis (5 kb by default). Shaded ranges are clusters of neighbouring bins where the samples differ, from a sign-flip cluster-based permutation test (Maris & Oostenveld, 2007): the p-value of each cluster is corrected over the whole distance axis by the test, and Bonferroni-adjusted over the pairs.
 
       ![Mean paired differences between the profiles of each pair of samples, with the significant ranges shaded](images/partition_rfd_profile_difference.png)
@@ -938,7 +1010,7 @@ The example figures below are from mouse (mm39) SCAR-seq H3K27me3 of two clones 
     - `*_profile_differences.tsv`: the difference, confidence interval and paired t statistic of each pair in each bin.
     - `*_profile_tests.tsv`: the clusters of each pair (distance range, direction, mass, p-value and adjusted p-value), or one row for a pair without clusters.
 
-  - Window QC plots, of how many windows each sample loses and where:
+  - Window QC plots (`window_qc/`), of how many windows each sample loses and where:
     - `*_window_qc_plot.fates.{pdf,png}`: per sample, the windows within the plotted range of the initiation zones that are used, below the RPM cutoff, blacklisted, or without reads (counting the windows missing from the table). Input-corrected partitions often lose many windows to the RPM cutoff.
 
       ![Fate of the windows around the initiation zones per sample](images/partition_rfd_window_qc_fates.png)

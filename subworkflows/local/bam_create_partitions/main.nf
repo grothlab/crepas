@@ -7,8 +7,10 @@ include { BEDTOOLS_MAKEWINDOWS                                      } from '../.
 include { FILE_SORT as WINDOWS_SORT                                 } from '../../../modules/local/file_sort/main'
 include { UCSC_BIGWIGAVERAGEOVERBED                                 } from '../../../modules/nf-core/ucsc/bigwigaverageoverbed/main'
 include { FILE_SORT as BWAOB_SORT                                   } from '../../../modules/local/file_sort/main'
+include { PARTITION_LIBRARY_SIZE                                    } from '../../../modules/local/partition_library_size/main'
 include { BEDGRAPH_NORMALIZE as BWAOB_NORMALIZE                     } from '../../../modules/local/bedgraph_normalize/main'
 include { BEDGRAPH_SIGNAL_MINUS_INPUT                               } from '../../../modules/local/bedgraph_signal_minus_input/main'
+include { PARTITION_SIGNAL_OVER_INPUT                               } from '../../../modules/local/partition_signal_over_input/main'
 include { PARTITION_OR_RFD_SMOOTH                                   } from '../../../modules/local/partition_or_rfd_smooth/main'
 include { COLLECT_PARTITIONS                                        } from '../../../modules/local/collect_partitions/main'
 include { PARTITION_AVERAGE                                         } from '../../../modules/local/partition_average/main'
@@ -179,16 +181,6 @@ workflow BAM_CREATE_PARTITIONS {
     )
     ch_windows = WINDOWS_SORT.out.sorted
 
-    // count number of lines in the windows file
-    ch_num_windows = ch_windows.map { meta, windows -> windows.countLines() }
-
-    // TODO: print for debugging
-    ch_num_windows
-        .map { num_windows ->
-            "${num_windows}"
-        }
-        .collectFile( name: '7_scar_ch_num_windows.txt', newLine: true, sort: false, storeDir: "${params.outdir}/.debug/BAM_CREATE_PARTITIONS")
-
     ch_bigwig
         .combine(ch_windows)
         .map { meta, bigwig, meta_windows, windows ->
@@ -220,13 +212,40 @@ workflow BAM_CREATE_PARTITIONS {
     )
     ch_bwaob = BWAOB_SORT.out.sorted
 
-    // RPM normalization factors
-    // num_windows is used to add a pseudocount to the RPM normalization factor (prevent division by zero in partition_or_rfd_smooth)
+    // Create channel: [ val(meta without strand), [ bwaob_fwd, bwaob_rev ] ]
     ch_bwaob
-        .combine(ch_num_windows)
-        .map { meta, bwaob, num_windows ->
+        .map { meta, bwaob ->
             def meta_clone = meta.clone()
-            meta_clone.norm_factor_val = 1e6 / (meta[meta.ref_total_mapped_reads_for_rpm_key] + (num_windows * 2))
+            meta_clone.remove('strand')
+            [ meta_clone, bwaob ]
+        }
+        .groupTuple(size: 2)
+        .set { ch_bwaob_both_strands }
+
+    //
+    // MODULE: Library size: coverage of both strands summed over all windows, plus one pseudocount per window and strand
+    //
+    PARTITION_LIBRARY_SIZE (
+        ch_bwaob_both_strands
+    )
+
+    PARTITION_LIBRARY_SIZE.out.txt
+        .map { meta, txt ->
+            [ meta, txt.text.trim().toDouble() ]
+        }
+        .set { ch_library_size }
+
+    // Normalization factors: the normalized values of a library add up to one million
+    ch_bwaob
+        .map { meta, bwaob ->
+            def meta_clone = meta.clone()
+            meta_clone.remove('strand')
+            [ meta_clone, meta, bwaob ]
+        }
+        .combine(ch_library_size, by: 0)
+        .map { meta_no_strand, meta, bwaob, library_size ->
+            def meta_clone = meta.clone()
+            meta_clone.norm_factor_val = 1e6 / library_size
             meta_clone.norm_factor_type = 'rpm'
             [ meta_clone, bwaob ]
         }
@@ -270,9 +289,7 @@ workflow BAM_CREATE_PARTITIONS {
         .scar_with_ipcontrol
         .combine(ch_norm_by_type.ipcontrol, by: [0, 1, 2]) // combine by id, antibody, and strand
         .map { ipcontrol_id, antibody, strand, scar_meta, scar_bdg, input_bdg ->
-            def meta_clone = scar_meta.clone()
-                meta_clone.signal_minus_input = true
-                [ meta_clone, scar_bdg, input_bdg ]
+            [ scar_meta, scar_bdg, input_bdg ]
         }
         .set { ch_norm_scar_input }
 
@@ -289,7 +306,7 @@ workflow BAM_CREATE_PARTITIONS {
     // MODULE: Substract input from sample
     //
     BEDGRAPH_SIGNAL_MINUS_INPUT (
-        ch_norm_scar_input
+        ch_norm_scar_input.map { meta, scar_bdg, input_bdg -> [ meta + [ signal_minus_input: true ], scar_bdg, input_bdg ] }
     )
     ch_bdg_smi = BEDGRAPH_SIGNAL_MINUS_INPUT.out.bedgraph
 
@@ -300,9 +317,18 @@ workflow BAM_CREATE_PARTITIONS {
         }
         .collectFile( name: '12_scar_ch_bdg_smi.txt', newLine: true, sort: false, storeDir: "${params.outdir}/.debug/BAM_CREATE_PARTITIONS")
 
+    //
+    // MODULE: Divide sample by input
+    //
+    PARTITION_SIGNAL_OVER_INPUT (
+        ch_norm_scar_input.map { meta, scar_bdg, input_bdg -> [ meta + [ signal_over_input: true ], scar_bdg, input_bdg ] }
+    )
+    ch_tab_soi = PARTITION_SIGNAL_OVER_INPUT.out.tab
+
     // create channel: [ val(meta), [ bdg_fwd ], [ bdg_rev ] ]
     ch_norm
         .mix(ch_bdg_smi)
+        .mix(ch_tab_soi)
         // copy meta and remove meta.strand to then merge fwd and rev by meta
         .map {
             meta, bdg ->
@@ -374,11 +400,35 @@ workflow BAM_CREATE_PARTITIONS {
         }
         .set { ch_bwaob_strands }
 
-    // Prepare norm and smi channel for combine()
+    // The tables of the ratio-corrected partitions get the normalized coverage of the sample instead of
+    // the ratios, so that --partition_rpm_cutoff filters their windows by the coverage of the sample
     ch_norm_and_smi
+        .branch { meta, bdg_fwd, bdg_rev ->
+            soi: meta.signal_over_input
+            norm: !meta.signal_minus_input
+            smi: true
+        }
+        .set { ch_norm_and_smi_by_type }
+
+    ch_norm_and_smi_by_type.soi
+        .map { meta, soi_fwd, soi_rev ->
+            def meta_norm = meta.clone()
+            meta_norm.remove('signal_over_input')
+            [ meta_norm, meta ]
+        }
+        .combine(ch_norm_and_smi_by_type.norm, by: 0)
+        .map { meta_norm, meta, norm_fwd, norm_rev ->
+            [ meta, norm_fwd, norm_rev ]
+        }
+        .mix(ch_norm_and_smi_by_type.norm)
+        .mix(ch_norm_and_smi_by_type.smi)
+        .set { ch_norm_and_smi_tables }
+
+    // Prepare norm and smi channel for combine()
+    ch_norm_and_smi_tables
         .map { meta, norm_or_smi_fwd, norm_or_smi_rev ->
             def meta_clone = meta.clone()
-            meta_clone.removeAll { it -> it.key in ['norm_factor_val', 'norm_factor_type', 'signal_minus_input'] }
+            meta_clone.removeAll { it -> it.key in ['norm_factor_val', 'norm_factor_type', 'signal_minus_input', 'signal_over_input'] }
             [ meta_clone, meta, norm_or_smi_fwd, norm_or_smi_rev ]
         }
         .set { ch_norm_and_smi_to_combine }
@@ -447,14 +497,14 @@ workflow BAM_CREATE_PARTITIONS {
             def antibody = meta.antibody ?: meta.input_control_of_antibody
             meta_clone.id = meta.id - ~/_bRep_.*$/
             meta_clone.input_control = meta.input_control - ~/_bRep_.*$/
-            [ meta_clone.id, antibody, meta.signal_minus_input, meta_clone, partition ]
+            [ meta_clone.id, antibody, meta.signal_minus_input, meta.signal_over_input, meta_clone, partition ]
         }
-        .groupTuple(by: [0, 1, 2])
+        .groupTuple(by: [0, 1, 2, 3])
         // remove elements where there is only one biological replicate
-        .filter { id, antibody, smi, metas, partitions ->
+        .filter { id, antibody, smi, soi, metas, partitions ->
             partitions.size() > 1
         }
-        .map { id, antibody, smi, metas, partitions ->
+        .map { id, antibody, smi, soi, metas, partitions ->
             // Sort metas and partitions to ensure consistent order
             def sorted_metas = metas.sort { meta -> meta.brep }
             def sorted_partitions = partitions.sort { partition -> partition.name }
@@ -538,18 +588,19 @@ workflow BAM_CREATE_PARTITIONS {
     )
 
 
-    // Create channel: [ val(meta), [ scar_tsv ], [ input_tsv ], [ minusinput_tsv ] ]
     ch_partitions_filtered
         .mix(ch_part_avg_filtered)
         .filter { it -> it[0].exp_type != 'OK-seq' }
         .branch { meta, tsv ->
-            scar_with_ipcontrol: !meta.is_input_control && !meta.signal_minus_input && meta.input_control
+            scar_with_ipcontrol: !meta.is_input_control && !meta.signal_minus_input && !meta.signal_over_input && meta.input_control
                 return [ meta.input_control, meta, tsv ]
-            scar_wo_ipcontrol: !meta.is_input_control && !meta.signal_minus_input && !meta.input_control
+            scar_wo_ipcontrol: !meta.is_input_control && !meta.signal_minus_input && !meta.signal_over_input && !meta.input_control
                 return [ meta, tsv, [], [] ]
             ipcontrol: meta.is_input_control
                 return [ meta.id, tsv ]
             minusipcontrol: meta.signal_minus_input
+                return [ meta.id, tsv ]
+            ratioipcontrol: meta.signal_over_input
                 return [ meta.id, tsv ]
         }
         .set { ch_part_flt_by_type }
@@ -560,10 +611,21 @@ workflow BAM_CREATE_PARTITIONS {
         .map { ipcontrol_id, meta_scar, scar_tsv, input_tsv ->
             [ meta_scar.id, meta_scar, scar_tsv, input_tsv ]
         }
+        .set { ch_part_flt_scar_input }
+
+    // Create channel: [ val(meta), [ scar_tsv ], [ input_tsv ], [ corrected_tsv ] ], one plot per input correction
+    ch_part_flt_scar_input
         .combine(ch_part_flt_by_type.minusipcontrol, by: 0)
         .map { scar_id, meta_scar, scar_tsv, input_tsv, minusinput_tsv ->
             [ meta_scar, scar_tsv, input_tsv, minusinput_tsv ]
         }
+        .mix(
+            ch_part_flt_scar_input
+                .combine(ch_part_flt_by_type.ratioipcontrol, by: 0)
+                .map { scar_id, meta_scar, scar_tsv, input_tsv, ratioinput_tsv ->
+                    [ meta_scar + [ signal_over_input: true ], scar_tsv, input_tsv, ratioinput_tsv ]
+                }
+        )
         .mix(ch_part_flt_by_type.scar_wo_ipcontrol)
         .set { ch_part_flt }
 
@@ -594,14 +656,14 @@ workflow BAM_CREATE_PARTITIONS {
 
         ch_part_flt
             .map { meta, scar_tsv, input_tsv, minusinput_tsv ->
-                [ meta.antibody, meta.averaged_brep, meta, scar_tsv, input_tsv, minusinput_tsv ]
+                [ meta.antibody, meta.averaged_brep, meta.signal_over_input, meta, scar_tsv, input_tsv, minusinput_tsv ]
             }
-            .groupTuple(by: [0, 1])
+            .groupTuple(by: [0, 1, 2])
             // remove elements where there is only one biological replicate
-            .filter { antibody, averaged_brep, metas, scar_tsvs, input_tsvs, minusinput_tsvs ->
+            .filter { antibody, averaged_brep, soi, metas, scar_tsvs, input_tsvs, minusinput_tsvs ->
                 scar_tsvs.size() > 1
             }
-            .map { antibody, averaged_brep, metas, scar_tsvs, input_tsvs, minusinput_tsvs ->
+            .map { antibody, averaged_brep, soi, metas, scar_tsvs, input_tsvs, minusinput_tsvs ->
                 // Sort the samples by id, keeping each sample's files at the same position in every list
                 def order = (0..<metas.size()).toList().sort { i -> metas[i].id }
                 def sorted_metas = order.collect { i -> metas[i] }
