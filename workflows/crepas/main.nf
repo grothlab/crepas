@@ -6,11 +6,11 @@
 
 include { IGV                                                         } from '../../modules/local/igv/main'
 include { MULTIQC_CUSTOM_PHANTOMPEAKQUALTOOLS                         } from '../../modules/local/multiqc_custom_phantompeakqualtools/main'
+include { COMPUTEMATRIX_BOXPLOT                                       } from '../../modules/local/computematrix_boxplot/main'
 
 //
 // SUBWORKFLOWS: Consisting of a mix of local and nf-core/modules
 //
-include { samplesheetToList                } from 'plugin/nf-schema'
 include { paramsSummaryMap                                                  } from 'plugin/nf-schema'
 include { paramsSummaryMultiqc                                              } from '../../subworkflows/nf-core/utils_nfcore_pipeline'
 include { softwareVersionsToYAML                                            } from '../../subworkflows/nf-core/utils_nfcore_pipeline'
@@ -76,6 +76,7 @@ include { BAM_STATS_SAMTOOLS                                                } fr
 
 workflow CREPAS {
     take:
+    ch_samplesheet            // channel: [ val(meta), [ reads ] ]
     ch_versions               // channel: [ path(versions.yml) ]
     ch_fasta                  // channel: path(genome.fa)
     ch_fai                    // channel: path(genome.fai)
@@ -109,6 +110,7 @@ workflow CREPAS {
     ch_telocal_gene_index // channel: val(meta), path(telocal_gene_index.Ind)
     ch_tecount_te_index       // channel: val(meta), path(tecount_te_index.Ind)
     ch_telocal_te_index       // channel: val(meta), path(telocal_te_index.locInd)
+    ch_region_sets            // channel: [ val(meta), [ beds ] ] (--region_sets)
 
     main:
     ch_multiqc_files = channel.empty()
@@ -153,40 +155,10 @@ workflow CREPAS {
     ch_te_counting_qc_clustering_header = channel.value(file("${projectDir}/assets/multiqc/te_counting_qc_clustering_header.txt", checkIfExists: true))
 
     //
-    // Create channel from input file provided through params.input
-    //
-    channel
-        .fromList(samplesheetToList(params.input, "${projectDir}/assets/schema_input.json"))
-        .map {
-            meta, fastq_1, fastq_2, fastq_umi ->
-                def meta_clone = meta.clone()
-                if (!fastq_2) {
-                    meta_clone.single_end = true
-                    if (!fastq_umi) {
-                        meta_clone.sep_umi_fq = false
-                        return [ meta_clone, [ fastq_1 ] ]
-                    } else {
-                        meta_clone.sep_umi_fq = true
-                        return [ meta_clone, [ fastq_1, fastq_umi ] ]
-                    }
-                } else {
-                    meta_clone.single_end = false
-                    if (!fastq_umi) {
-                        meta_clone.sep_umi_fq = false
-                        return [ meta_clone, [ fastq_1, fastq_2 ] ]
-                    } else {
-                        meta_clone.sep_umi_fq = true
-                        return [ meta_clone, [ fastq_1, fastq_2, fastq_umi ] ]
-                    }
-                }
-        }
-        .set { ch_fastq }
-
-    //
     // SUBWORKFLOW: Extra validation of input samplesheet
     //
     INPUT_CHECK (
-        ch_fastq,
+        ch_samplesheet,
         params.seq_center
     )
 
@@ -743,71 +715,6 @@ workflow CREPAS {
     )
     ch_multiqc_files = ch_multiqc_files.mix(BAM_NORMALIZE_BIGWIG_DEEPTOOLS.out.multiqc_files)
 
-
-    if (!params.skip_genes_plotprofile) {
-
-        ch_bigwigs_genes = BAM_NORMALIZE_BIGWIG_DEEPTOOLS.out.bigwig_all_endo
-
-        if (!params.input_cisrpm_in_plotprofile) {
-            ch_bigwigs_genes
-                .filter { meta, bws ->
-                    !(meta.is_input_control && meta.norm_factor_type == 'cisrpm')
-                }
-                .set { ch_bigwigs_genes }
-        }
-
-       ch_bigwigs_genes
-            .map { meta, bw ->
-                def antibody = meta.antibody ?: meta.input_control_of_antibody
-                [ antibody, meta.exp_type, meta.norm_factor_type, meta.signal_vs_input_operation, meta.averaged_brep, meta.id, meta, bw ]
-            }
-            .groupTuple(by: [0, 1, 2, 3, 4])
-            .map { antibody, exp_type, norm_factor_type, signal_vs_input_op, averaged_brep, ids, metas, bws ->
-                // Sort ids, metas and bws by id to ensure consistent order in plots
-                def sorted_ids = ids.sort()
-                def sorted_metas = metas.sort { meta -> meta.id }
-                def sorted_bws = bws.sort { it -> it.name }
-                [ antibody, exp_type, norm_factor_type, signal_vs_input_op, averaged_brep, sorted_ids, sorted_metas, sorted_bws ]
-            }
-            .combine(ch_gene_bed.map { it -> it[1] })
-            .map {
-                antibody, exp_type, norm_factor_type, signal_vs_input_op, averaged_brep, ids, metas, bws, gene_bed ->
-                    def meta_new = metas[0].clone()
-                    meta_new.id = exp_type + '_' +
-                        (antibody ? antibody : 'no_antibody') +
-                        '_' + norm_factor_type +
-                        (signal_vs_input_op ? '_' + signal_vs_input_op : '') +
-                        (averaged_brep ? '_bRep_avg' : '')
-                    meta_new.antibody = antibody
-                    meta_new.ids = ids
-                    [ meta_new, bws.flatten(), gene_bed ]
-            }
-            .set { ch_bigwigs_genes }
-
-
-        //
-        // MODULE: deepTools matrix generation for plotting
-        //
-        DEEPTOOLS_COMPUTEMATRIX_GENES (
-            ch_bigwigs_genes
-        )
-
-        //
-        // MODULE: deepTools profile plots
-        //
-        DEEPTOOLS_PLOTPROFILE_GENES (
-            DEEPTOOLS_COMPUTEMATRIX_GENES.out.matrix
-        )
-        ch_multiqc_files = ch_multiqc_files.mix(DEEPTOOLS_PLOTPROFILE_GENES.out.table.collect { it -> it[1] })
-
-        //
-        // MODULE: deepTools heatmaps
-        //
-        DEEPTOOLS_PLOTHEATMAP_GENES (
-            DEEPTOOLS_COMPUTEMATRIX_GENES.out.matrix
-        )
-    }
-
     // Removing the exogenous samples from the filtered_bam_index channel
     ch_filtered_bam = ch_filtered_bam.filter { it -> it[0].genome == params.genome }
     ch_filtered_index = ch_filtered_index.filter { it -> it[0].genome == params.genome }
@@ -1050,6 +957,106 @@ workflow CREPAS {
     ch_multiqc_files = ch_multiqc_files.mix(BAM_HR_REPLISEQ.out.mqc.collect { it -> it[1] })
     ch_multiqc_files = ch_multiqc_files.mix(BAM_HR_REPLISEQ.out.mqc_heatmap.collect { it -> it[1] })
     ch_multiqc_files = ch_multiqc_files.mix(BAM_HR_REPLISEQ.out.mqc_sizes.collect { it -> it[1] })
+
+    //
+    // deepTools profiles of the coverage tracks over genes and, with --region_sets, of the
+    // coverage, partition and RFD tracks over each region set (one group per class)
+    //
+    if (!params.skip_genes_plotprofile || params.region_sets) {
+
+        // [ meta, [ beds ] ]; the genes region set is built from the --genes_plotprofile_* params
+        ch_profile_regions = channel.empty()
+        if (!params.skip_genes_plotprofile) {
+            ch_profile_regions = ch_profile_regions.mix(
+                ch_gene_bed.map { _meta, bed -> [ [ id: 'genes', genes: true, classes: [ 'genes' ] ], [ bed ] ] }
+            )
+        }
+        ch_profile_regions = ch_profile_regions.mix(ch_region_sets)
+
+        ch_bigwigs_profile = BAM_NORMALIZE_BIGWIG_DEEPTOOLS.out.bigwig_all_endo
+            .filter { meta, _bw ->
+                params.input_cisrpm_in_plotprofile || !(meta.is_input_control && meta.norm_factor_type == 'cisrpm')
+            }
+            .map { meta, bw -> [ meta + [ track: 'coverage' ], bw ] }
+        if (params.region_sets) {
+            ch_bigwigs_profile = ch_bigwigs_profile.mix(
+                BAM_CREATE_PARTITIONS.out.bigwig.map { meta, bw ->
+                    [ meta + [ track: meta.exp_type == 'OK-seq' ? 'RFD' : 'partition' ], bw ]
+                }
+            )
+        }
+
+        ch_bigwigs_profile
+            .map { meta, bw ->
+                def antibody = meta.antibody ?: meta.input_control_of_antibody
+                [ [ antibody, meta.exp_type, meta.track, meta.norm_factor_type, meta.signal_vs_input_operation, meta.signal_minus_input ?: false, meta.signal_over_input ?: false, meta.averaged_brep ], meta, bw ]
+            }
+            .groupTuple(by: 0)
+            .map { key, metas, bws ->
+                // Sort by sample id, keeping each bigWig next to its id so plot labels match files
+                def pairs = [ metas, bws ].transpose().sort { pair -> pair[0].id }
+                def (antibody, exp_type, track, norm_factor_type, signal_vs_input_op, signal_minus_input, signal_over_input, averaged_brep) = key
+                def meta_new = pairs[0][0].clone()
+                meta_new.id = exp_type + '_' +
+                    (antibody ? antibody : 'no_antibody') +
+                    (track != 'coverage' ? '_' + track : '') +
+                    '_' + norm_factor_type +
+                    (signal_vs_input_op ? '_' + signal_vs_input_op : '') +
+                    (signal_minus_input ? '_smi' : '') +
+                    (signal_over_input ? '_soi' : '') +
+                    (averaged_brep ? '_bRep_avg' : '')
+                meta_new.antibody = antibody
+                meta_new.ids = pairs.collect { pair -> pair[0].id }
+                [ meta_new, pairs.collect { pair -> pair[1] }.flatten() ]
+            }
+            .combine(ch_profile_regions)
+            // Partition and RFD tracks are only profiled over the region sets, not over genes
+            .filter { meta, _bws, meta_regions, _beds -> meta.track == 'coverage' || !meta_regions.genes }
+            .map { meta, bws, meta_regions, beds ->
+                def meta_new = meta.clone()
+                meta_new.region_set = meta_regions
+                if (!meta_regions.genes) {
+                    meta_new.id = meta.id + '.' + meta_regions.id
+                }
+                [ meta_new, bws, beds ]
+            }
+            .set { ch_bigwigs_regions }
+
+        //
+        // MODULE: deepTools matrix generation for plotting
+        //
+        DEEPTOOLS_COMPUTEMATRIX_GENES (
+            ch_bigwigs_regions
+        )
+
+        //
+        // MODULE: deepTools profile plots
+        //
+        DEEPTOOLS_PLOTPROFILE_GENES (
+            DEEPTOOLS_COMPUTEMATRIX_GENES.out.matrix
+        )
+        ch_multiqc_files = ch_multiqc_files.mix(
+            DEEPTOOLS_PLOTPROFILE_GENES.out.table
+                .filter { meta, _table -> meta.region_set.genes }
+                .collect { it -> it[1] }
+        )
+
+        //
+        // MODULE: deepTools heatmaps
+        //
+        DEEPTOOLS_PLOTHEATMAP_GENES (
+            DEEPTOOLS_COMPUTEMATRIX_GENES.out.matrix
+        )
+
+        //
+        // MODULE: Box plots of the mean signal per region, by class, for the region sets
+        //
+        COMPUTEMATRIX_BOXPLOT (
+            DEEPTOOLS_COMPUTEMATRIX_GENES.out.matrix
+                .filter { meta, _matrix -> !meta.region_set.genes && meta.region_set.boxplot }
+        )
+    }
+
 
     //
     // SUBWORKFLOW: Create SAMtools summary table

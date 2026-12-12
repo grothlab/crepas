@@ -1,0 +1,84 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/grothlab/crepas/master/assets/schema_region_sets.json",
+    "title": "grothlab/crepas pipeline - params.region_sets schema",
+    "description": "Schema for the file provided with params.region_sets. Rows with the same `name` form one region set, each row one class of it, plotted in row order.",
+    "type": "array",
+    "uniqueEntries": ["name", "class"],
+    "items": {
+        "type": "object",
+        "properties": {
+            "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.-]+$",
+                "description": "Name of the region set, used in output file and directory names. Rows with the same name are the classes of one region set. Letters, digits, `_`, `.` and `-` only.",
+                "errorMessage": "The region set name must be given and may only contain letters, digits, `_`, `.` and `-`.",
+                "meta": ["id"]
+            },
+            "class": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.+-]+$",
+                "description": "Label of this class of the region set (for example `early` or `late`), shown in the plots. Can be left empty for a region set with a single row, which is then labelled with its name.",
+                "errorMessage": "The class label may only contain letters, digits, `_`, `.`, `+` and `-`.",
+                "meta": ["class"]
+            },
+            "bed": {
+                "type": "string",
+                "format": "file-path",
+                "exists": true,
+                "pattern": "^\\S+\\.(bed|narrowPeak|broadPeak)(\\.gz)?$",
+                "description": "BED file with the regions of this class (optionally gzipped; narrowPeak and broadPeak files are BED files too). Regions on chromosomes without signal are skipped by deepTools.",
+                "errorMessage": "The BED file must exist, have the extension `.bed`, `.narrowPeak` or `.broadPeak` (optionally `.gz`) and its path cannot contain spaces."
+            },
+            "mode": {
+                "type": "string",
+                "enum": ["reference_point", "scale_regions"],
+                "description": "deepTools computeMatrix mode: `reference_point` profiles around one point of each region, `scale_regions` scales every region to `body_length`. Default: `reference_point`. Give it on one row of the region set, or the same value on every row.",
+                "errorMessage": "`mode` must be `reference_point` or `scale_regions`.",
+                "meta": ["mode"]
+            },
+            "reference_point": {
+                "type": "string",
+                "enum": ["TSS", "TES", "center"],
+                "description": "Reference point in `reference_point` mode: region start (`TSS`), end (`TES`) or `center`. `TSS` and `TES` follow the strand in column 6 of the BED file, if present. Default: `center`.",
+                "errorMessage": "`reference_point` must be `TSS`, `TES` or `center`.",
+                "meta": ["reference_point"]
+            },
+            "upstream": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Distance upstream of the reference point or region start, in bp. Must be a multiple of the bin size. Default: 5000.",
+                "errorMessage": "`upstream` must be a non-negative integer.",
+                "meta": ["upstream"]
+            },
+            "downstream": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Distance downstream of the reference point or region end, in bp. Must be a multiple of the bin size. Default: 5000.",
+                "errorMessage": "`downstream` must be a non-negative integer.",
+                "meta": ["downstream"]
+            },
+            "body_length": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Length in bp every region is scaled to in `scale_regions` mode. Must be a multiple of the bin size. Default: 5000.",
+                "errorMessage": "`body_length` must be a positive integer.",
+                "meta": ["body_length"]
+            },
+            "bin_size": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "computeMatrix bin size in bp. Default: `--coverage_bin_size`. Use a larger bin for large regions such as replication-timing domains, to keep the matrices small.",
+                "errorMessage": "`bin_size` must be a positive integer.",
+                "meta": ["bin_size"]
+            },
+            "boxplot": {
+                "type": "boolean",
+                "description": "Also plot the mean signal of each region as box plots per class: over the scaled region body in `scale_regions` mode, over the whole window in `reference_point` mode. Default: `true`.",
+                "errorMessage": "`boxplot` must be `true` or `false`.",
+                "meta": ["boxplot"]
+            }
+        },
+        "required": ["name", "bed"]
+    }
+}
