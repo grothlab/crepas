@@ -1,0 +1,89 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "partition_signal_over_input"
+description: |
+  Divide the normalized strand coverage of a SCAR-seq or eSPAN sample by that of its stranded input,
+  window by window, for the input ratio-corrected partition. Column 4 of each window becomes
+  signal / (input + pseudocount). The partition computed from the two strands of the result,
+  (F − R) / (F + R), is the sample's partition with the input's strand imbalance taken out:
+  with a pseudocount of 0 it equals (P_sample − P_input) / (1 − P_sample × P_input), and with a
+  symmetric input it equals the sample's partition. The pseudocount is added to the input only and
+  is given relative to the mean value of a window and strand, 1e6 / (2 × number of windows), as the
+  normalized values of a library add up to one million. It limits the ratio in windows where the
+  input has little coverage, where the input's strand imbalance is mostly noise; larger values trust
+  the input less.
+keywords:
+  - partition
+  - input correction
+  - ratio
+  - SCAR-seq
+  - eSPAN
+  - awk
+tools:
+  - gawk:
+      description: |
+        GNU Awk (gawk) divides column 4 of the signal table by column 4 of the input table plus
+        the pseudocount, matching the windows by name.
+      homepage: https://www.gnu.org/software/gawk/
+      documentation: https://www.gnu.org/software/gawk/manual/gawk.html
+      tool_dev_url: http://savannah.gnu.org/projects/gawk/
+      licence: ["GPL-3.0-or-later"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. [ id:'test', single_end:false ]
+    - signal:
+        type: file
+        description: |
+          Normalized `bigWigAverageOverBed` table of one strand of the sample, with the window name
+          in column 1 and the normalized coverage in column 4
+        pattern: "*.tab"
+        ontologies:
+          - edam: "http://edamontology.org/format_3475" # TSV
+    - input:
+        type: file
+        description: Normalized table of the same strand of the stranded input, with the same windows
+        pattern: "*.tab"
+        ontologies:
+          - edam: "http://edamontology.org/format_3475" # TSV
+output:
+  tab:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. [ id:'test', single_end:false ]
+      - "*.tab":
+          type: file
+          description: The signal table with column 4 divided by the input plus the pseudocount
+          pattern: "*.tab"
+          ontologies:
+            - edam: "http://edamontology.org/format_3475" # TSV
+  versions_awk:
+    - - "${task.process}":
+          type: string
+          description: The name of the process
+      - "awk":
+          type: string
+          description: The name of the tool
+      - "awk -Wversion 2>&1 | head -1 | sed 's/^GNU Awk //; s/,.*//'":
+          type: eval
+          description: The expression to obtain the version of the tool
+
+topics:
+  versions:
+    - - "${task.process}":
+          type: string
+          description: The name of the process
+      - "awk":
+          type: string
+          description: The name of the tool
+      - "awk -Wversion 2>&1 | head -1 | sed 's/^GNU Awk //; s/,.*//'":
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@samuelruizperez"
+maintainers:
+  - "@samuelruizperez"

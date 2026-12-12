@@ -1,0 +1,84 @@
+{
+    "sarscov2 - signal over input - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.soi.tab:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    [
+                        "PARTITION_SIGNAL_OVER_INPUT",
+                        "awk",
+                        "5.4.0"
+                    ]
+                ],
+                "tab": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.soi.tab:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "versions_awk": [
+                    [
+                        "PARTITION_SIGNAL_OVER_INPUT",
+                        "awk",
+                        "5.4.0"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-11T22:21:38.110994146",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "sarscov2 - signal over input": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.soi.tab:md5,849e0d925b2b1131a8e68f1eda1d968c"
+                    ]
+                ],
+                "1": [
+                    [
+                        "PARTITION_SIGNAL_OVER_INPUT",
+                        "awk",
+                        "5.4.0"
+                    ]
+                ],
+                "tab": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.soi.tab:md5,849e0d925b2b1131a8e68f1eda1d968c"
+                    ]
+                ],
+                "versions_awk": [
+                    [
+                        "PARTITION_SIGNAL_OVER_INPUT",
+                        "awk",
+                        "5.4.0"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-11T22:20:56.058679038",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

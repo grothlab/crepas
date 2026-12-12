@@ -1,0 +1,70 @@
+{
+    "sarscov2 - library size of both strands": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "test"
+                    },
+                    "test.library_size.txt:md5,993647e71651a205aba9934350da959c"
+                ]
+            ],
+            "182",
+            {
+                "versions_awk": [
+                    [
+                        "PARTITION_LIBRARY_SIZE",
+                        "awk",
+                        "5.4.0"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-11T21:44:10.661255042",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "sarscov2 - library size of both strands - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.library_size.txt:md5,b39ffd5aa5029d696193c8362dcb1d19"
+                    ]
+                ],
+                "1": [
+                    [
+                        "PARTITION_LIBRARY_SIZE",
+                        "awk",
+                        "5.4.0"
+                    ]
+                ],
+                "txt": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.library_size.txt:md5,b39ffd5aa5029d696193c8362dcb1d19"
+                    ]
+                ],
+                "versions_awk": [
+                    [
+                        "PARTITION_LIBRARY_SIZE",
+                        "awk",
+                        "5.4.0"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-11T21:44:23.930446951",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

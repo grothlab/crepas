@@ -1,0 +1,96 @@
+nextflow_process {
+
+    name "Test Process PARTITION_LIBRARY_SIZE"
+    script "../main.nf"
+    process "PARTITION_LIBRARY_SIZE"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_local"
+    tag "partition_library_size"
+    tag "bedtools/makewindows"
+    tag "ucsc/bigwigaverageoverbed"
+
+    setup {
+
+        run("BEDTOOLS_MAKEWINDOWS") {
+            script "../../../nf-core/bedtools/makewindows/main.nf"
+            process {
+                """
+                input[0] = [ [ id:'test' ], file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/genome.sizes', checkIfExists: true) ]
+                """
+            }
+        }
+
+        // The same coverage is used for both strands, under different names
+        run("UCSC_BIGWIGAVERAGEOVERBED", alias: "BWAOB_FWD") {
+            script "../../../nf-core/ucsc/bigwigaverageoverbed/main.nf"
+            process {
+                """
+                input[0] = BEDTOOLS_MAKEWINDOWS.out.bed
+                    .map { meta, bed -> [ meta, bed, file(params.modules_testdata_base_path + 'genomics/sarscov2/illumina/bigwig/test.bigwig', checkIfExists: true) ] }
+                """
+            }
+        }
+
+        run("UCSC_BIGWIGAVERAGEOVERBED", alias: "BWAOB_REV") {
+            script "../../../nf-core/ucsc/bigwigaverageoverbed/main.nf"
+            process {
+                """
+                input[0] = BEDTOOLS_MAKEWINDOWS.out.bed
+                    .map { meta, bed -> [ meta, bed, file(params.modules_testdata_base_path + 'genomics/sarscov2/illumina/bigwig/test.bigwig', checkIfExists: true) ] }
+                """
+            }
+        }
+
+    }
+
+    test("sarscov2 - library size of both strands") {
+
+        when {
+            process {
+                """
+                input[0] = BWAOB_FWD.out.tab
+                    .join(BWAOB_REV.out.tab)
+                    .map { meta, fwd, rev -> [ meta, [ fwd, rev ] ] }
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(
+                    process.out.txt,
+                    path(process.out.txt[0][1]).text.trim(),
+                    process.out.findAll { key, val -> key.startsWith('versions') }
+                    ).match() }
+            )
+        }
+
+    }
+
+    test("sarscov2 - library size of both strands - stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = BWAOB_FWD.out.tab
+                    .join(BWAOB_REV.out.tab)
+                    .map { meta, fwd, rev -> [ meta, [ fwd, rev ] ] }
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+
+    }
+
+}

@@ -30,23 +30,29 @@ input:
         pattern: "*.{bed,tsv}"
     - bwaob_fwd:
         type: file
-        description: BigWigAverageOverBed output (per-window forward-strand raw counts and RPM) for the same windows, same row order as `windows`
+        description: BigWigAverageOverBed output of the forward strand, same row order as `windows`. Its column 4, the coverage summed over the window, becomes column 4 of the table
         pattern: "*.tab"
     - bwaob_rev:
         type: file
-        description: BigWigAverageOverBed output (per-window reverse-strand raw counts and RPM) for the same windows, same row order as `windows`
+        description: BigWigAverageOverBed output of the reverse strand, same row order as `windows`. Its column 4, the coverage summed over the window, becomes column 5 of the table
         pattern: "*.tab"
     - norm_or_smi_fwd:
         type: file
-        description: Per-window raw and smoothed partition/RFD score (forward strand), same row order as `windows`
-        pattern: "*.tsv"
+        description: |
+          Per-window values of the forward strand in column 4, same row order as `windows`, copied to column 6 of the table:
+          the normalized coverage, the normalized coverage minus the input (input-subtracted partitions), or, for the
+          input ratio-corrected partitions, the normalized coverage of the sample (not the ratios the partition is computed from)
+        pattern: "*.{tab,bedgraph}"
     - norm_or_smi_rev:
         type: file
-        description: Per-window raw and smoothed partition/RFD score (reverse strand), same row order as `windows`
-        pattern: "*.tsv"
+        description: |
+          Per-window values of the reverse strand in column 4, same row order as `windows`, copied to column 7 of the table:
+          the normalized coverage, the normalized coverage minus the input (input-subtracted partitions), or, for the
+          input ratio-corrected partitions, the normalized coverage of the sample (not the ratios the partition is computed from)
+        pattern: "*.{tab,bedgraph}"
     - rfd:
         type: file
-        description: Per-window RFD derivative and second-derivative values, same row order as `windows`
+        description: Output of PARTITION_OR_RFD_SMOOTH (window ID, raw and smoothed partition or RFD, derivative, score, zero-crossing derivative), same row order as `windows`; columns 2-6 become columns 8-12 of the table
         pattern: "*.tsv"
 output:
   tsv:
@@ -57,7 +63,7 @@ output:
             e.g. [ id:'test', single_end:false ]
       - "*.tsv":
           type: file
-          description: Combined, coordinate-sorted 12-column partition table (chrom, start, end, fwd/rev counts and RPMs, raw/smoothed/derivative RFD scores)
+          description: Combined, coordinate-sorted 12-column partition table without a header (chrom, start, end, fwd/rev summed coverage, fwd/rev values of `norm_or_smi_fwd`/`norm_or_smi_rev`, raw/smoothed partition or RFD, derivative, score, zero-crossing derivative)
           pattern: "*.tsv"
           ontologies:
             - edam: "http://edamontology.org/format_3475" # TSV

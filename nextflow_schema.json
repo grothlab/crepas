@@ -1465,7 +1465,7 @@
                 "partition_rpm_cutoff": {
                     "type": "number",
                     "default": 0.3,
-                    "description": "RPM (reads per million) cutoff for bins to be included in downstream partition analysis. Bins with normalized read-counts above this threshold will be included. See [this reference](https://www.science.org/doi/10.1126/science.aau0294#supplementary-materials) for more details.",
+                    "description": "Cutoff on the normalized coverage of a window (both strands) for it to be included in the partition and RFD plots and in the OK-seq initiation zone calling. The coverage of each strand is normalized so that all the windows of a library add up to one million, so the genome-wide mean of a 1 kb window on a mammalian genome is about 0.3. See [this reference](https://www.science.org/doi/10.1126/science.aau0294#supplementary-materials) for more details.",
                     "fa_icon": "fas fa-filter"
                 },
                 "partition_plot_range": {
@@ -1474,6 +1474,14 @@
                     "description": "Distance (kb) up- and downstream of each initiation zone to plot.",
                     "help_text": "Independent of `partition_iz_rm_overlap_range`: when `partition_plot_range` is the larger of the two, the plotted flanks can reach neighbouring initiation zones and a partition bin may then contribute to more than one profile.",
                     "fa_icon": "fas fa-chart-area"
+                },
+                "partition_ratio_pseudocount": {
+                    "type": "number",
+                    "default": 0.5,
+                    "minimum": 0,
+                    "description": "Pseudocount of the input in the input ratio-corrected partitions, relative to the mean normalized coverage of a window and strand.",
+                    "help_text": "For SCAR-seq and eSPAN samples with a stranded input, the normalized coverage of each strand of the sample is divided by that of the input plus this pseudocount, window by window, and the partition is computed from the two ratios (`*.soi.*` files). With a symmetric input this partition equals that of the sample; otherwise the input's strand imbalance is taken out. The pseudocount is given in units of the mean normalized coverage of a window and strand (one million divided by twice the number of windows), so 0.5 is half the coverage of an average window, whatever the window size and genome. It limits the ratio where the input has little coverage, where its strand imbalance is mostly noise: larger values trust the input less, and 0 uses the input as it is.",
+                    "fa_icon": "fas fa-balance-scale"
                 },
                 "partition_iz_rm_overlap_range": {
                     "type": "integer",

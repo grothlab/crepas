@@ -1,0 +1,81 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "partition_library_size"
+description: |
+  Compute the library size used to normalize the strand coverage of a SCAR-seq, eSPAN or OK-seq
+  library before its partition or RFD is computed: the coverage summed over all genomic windows
+  (column 4 of the `bigWigAverageOverBed` tables) of both strands, plus one pseudocount per window
+  and strand. Each window value is then normalized as (sum + 1) / library size × 1e6, so the
+  normalized values of a library add up to one million.
+  Using the coverage rather than the number of mapped reads keeps the numerator and the denominator in
+  the same unit, so libraries of different depths or fragment lengths are on the same scale and the
+  input subtraction does not depend on them.
+keywords:
+  - partition
+  - normalization
+  - library size
+  - SCAR-seq
+  - OK-seq
+  - awk
+tools:
+  - gawk:
+      description: |
+        GNU Awk (gawk) sums column 4 of the `bigWigAverageOverBed` tables, with one pseudocount
+        per line, and writes the total to a plain text file.
+      homepage: https://www.gnu.org/software/gawk/
+      documentation: https://www.gnu.org/software/gawk/manual/gawk.html
+      tool_dev_url: http://savannah.gnu.org/projects/gawk/
+      licence: ["GPL-3.0-or-later"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. [ id:'test', single_end:false ]
+    - tabs:
+        type: file
+        description: |
+          `bigWigAverageOverBed` tables of the library, one per strand, with the window name in
+          column 1 and the coverage summed over the window in column 4
+        pattern: "*.tab"
+        ontologies:
+          - edam: "http://edamontology.org/format_3475" # TSV
+output:
+  txt:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. [ id:'test', single_end:false ]
+      - "*.txt":
+          type: file
+          description: Text file with the library size (one number)
+          pattern: "*.library_size.txt"
+          ontologies:
+            - edam: "http://edamontology.org/format_2330" # Textual format
+  versions_awk:
+    - - "${task.process}":
+          type: string
+          description: The name of the process
+      - "awk":
+          type: string
+          description: The name of the tool
+      - "awk -Wversion 2>&1 | head -1 | sed 's/^GNU Awk //; s/,.*//'":
+          type: eval
+          description: The expression to obtain the version of the tool
+
+topics:
+  versions:
+    - - "${task.process}":
+          type: string
+          description: The name of the process
+      - "awk":
+          type: string
+          description: The name of the tool
+      - "awk -Wversion 2>&1 | head -1 | sed 's/^GNU Awk //; s/,.*//'":
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@samuelruizperez"
+maintainers:
+  - "@samuelruizperez"

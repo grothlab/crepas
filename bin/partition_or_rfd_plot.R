@@ -455,9 +455,11 @@ IZ_OVERLAP_LIMITS <- opt_iz_rm_overlap_range * 1000
 # ===============================================================================
 
 cls <- c("seqnames","start","end", # Coordinates of bin
-         "fwd_counts","rev_counts",# Forward (fwd_counts) and Reverse (rev_counts) raw counts in bin
-         "fwd_RPM","rev_RPM",      # Forward (fwd_RPM) and Reverse (rev_RPM) RPMs in bin
-         "RFD_raw","RFD_smooth",   # Partition scores computed with raw (RFD_raw) and smoothed (RFD_smooth) RPMs
+         "fwd_counts","rev_counts",# Forward (fwd_counts) and Reverse (rev_counts) coverage summed over the bin
+         "fwd_RPM","rev_RPM",      # Forward (fwd_RPM) and Reverse (rev_RPM) normalized coverage in bin, used for --rpm_cutoff:
+                                   # input-subtracted in the input-subtracted tables; in the input ratio-corrected tables
+                                   # the normalized coverage of the sample, not the ratios the partition is computed from
+         "RFD_raw","RFD_smooth",   # Raw (RFD_raw) and smoothed (RFD_smooth) partition or RFD
          "RFD_deriv",              # Value of the derivative of the partition at this bin
          "score",                  # not used
          "zero_deriv")             # second derivative at this bin
