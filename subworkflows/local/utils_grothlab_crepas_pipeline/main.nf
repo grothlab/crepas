@@ -15,6 +15,7 @@ include { completionEmail           } from '../../../subworkflows/nf-core/utils_
 include { completionSummary         } from '../../../subworkflows/nf-core/utils_nfcore_pipeline'
 include { logColours                } from '../../../subworkflows/nf-core/utils_nfcore_pipeline'
 include { paramsSummaryMap          } from 'plugin/nf-schema'
+include { samplesheetToList         } from 'plugin/nf-schema'
 
 /*
 ========================================================================================
@@ -108,11 +109,22 @@ workflow PIPELINE_INITIALISATION {
     validateInputParameters()
 
     //
+    // Region sets for the deepTools profiles (--region_sets). Parsed here, before any channel of
+    // the main workflow exists, so that an error in the samplesheet is shown instead of being
+    // hidden behind errors from operators that are already running.
+    //
+    ch_region_sets = params.region_sets
+        ? channel.fromList(parseRegionSets(samplesheetToList(params.region_sets, "${projectDir}/assets/schema_region_sets.json")))
+        : channel.empty()
+
+    //
     // Create the directory of the nf-prov RO-Crate (`prov` in nextflow.config)
     // TODO: remove when moving to nf-prov >=1.8.0 (needs Nextflow >=26.10), using `prov.directory = 'pipeline_info/provenance'` instead
     //
     file("${outdir}/pipeline_info/provenance").mkdirs()
 
+    emit:
+    region_sets = ch_region_sets // channel: [ val(meta), [ beds ] ]
 }
 
 
@@ -716,6 +728,60 @@ def validatePlotProfileGeometry(profile, mode, body_length, upstream, downstream
         error("`--${profile}_plotprofile_downstream` (${downstream}) must be a multiple of `--coverage_bin_size` (${bin_size}), otherwise deepTools computeMatrix fails.")
     }
 }
+
+//
+// Groups the rows of the --region_sets samplesheet into region sets.
+// All rows with the same `name` make up one region set. Each of those rows is one class (one BED
+// file, plotted as one group); for example, the rows `iz,early,early.bed` and `iz,late,late.bed`
+// give a region set `iz` with the classes early and late, plotted in that order.
+// Input: the [ meta, bed ] rows from samplesheetToList.
+// Output: one [ meta, [ beds ] ] per region set. meta.classes lists the class labels in the same
+// order as the BEDs, and the geometry columns not given in the samplesheet get their defaults.
+//
+def parseRegionSets(rows) {
+    def geometry_defaults = [ mode: 'reference_point', reference_point: 'center', upstream: 5000, downstream: 5000, body_length: 5000, bin_size: null, boxplot: true ]
+    def rows_by_name = rows.groupBy { row -> row[0].id }
+
+    return rows.collect { row -> row[0].id }.toUnique().collect { name ->
+        def set_rows = rows_by_name[name]
+        def meta = [ id: name ]
+
+        // Geometry columns may be given on one row or repeated, but not with different values
+        geometry_defaults.each { column, default_value ->
+            def values = set_rows.collect { row -> row[0][column] }.findAll { value -> !(value in [ null, [], '' ]) }.toUnique()
+            if (values.size() > 1) {
+                error("ERROR: region set '${name}' in `--region_sets` has different values of `${column}` on its rows (${values.join(', ')}); give it once or the same on every row.")
+            }
+            meta[column] = values.isEmpty() ? default_value : values.first()
+        }
+
+        // Duplicate classes within a region set are rejected by the schema (uniqueEntries)
+        meta.classes = set_rows.collect { row -> row[0]['class'] ?: null }
+        if (set_rows.size() == 1 && !meta.classes.first()) {
+            meta.classes = [ name ]
+        } else if (meta.classes.any { cls -> !cls }) {
+            error("ERROR: region set '${name}' in `--region_sets` has several rows, so every row needs a `class`.")
+        }
+
+        def beds = set_rows.collect { row -> row[1] }
+        def bed_names = beds.collect { bed -> bed.name }
+        if (bed_names.toUnique().size() != bed_names.size()) {
+            error("ERROR: region set '${name}' in `--region_sets` has two BED files with the same file name (${bed_names.join(', ')}); deepTools needs them under different names, so rename or copy one.")
+        }
+
+        def bin_size = meta.bin_size ?: params.coverage_bin_size
+        if (bin_size) {
+            def lengths = [ upstream: meta.upstream, downstream: meta.downstream ] + (meta.mode == 'scale_regions' ? [ body_length: meta.body_length ] : [:])
+            lengths.each { column, length ->
+                if (length % bin_size != 0) {
+                    error("ERROR: `${column}` (${length}) of region set '${name}' in `--region_sets` must be a multiple of its bin size (${bin_size}, from ${meta.bin_size ? '`bin_size`' : '`--coverage_bin_size`'}), otherwise deepTools computeMatrix fails.")
+                }
+            }
+        }
+        [ meta, beds ]
+    }
+}
+
 
 //
 // Exit pipeline if incorrect --genome key provided

@@ -30,6 +30,9 @@ include { PIPELINE_COMPLETION     } from './subworkflows/local/utils_grothlab_cr
 //
 workflow GROTHLAB_CREPAS {
 
+    take:
+    ch_region_sets // channel: [ val(meta), [ beds ] ] (--region_sets)
+
     main:
     ch_versions = channel.empty()
 
@@ -155,7 +158,8 @@ workflow GROTHLAB_CREPAS {
         PREPARE_GENOME.out.tecount_gene_index,
         PREPARE_GENOME.out.telocal_gene_index,
         PREPARE_GENOME.out.tecount_te_index,
-        PREPARE_GENOME.out.telocal_te_index
+        PREPARE_GENOME.out.telocal_te_index,
+        ch_region_sets
     )
     emit:
     multiqc_report = CREPAS.out.multiqc_report // channel: /path/to/multiqc_report.html
@@ -188,7 +192,9 @@ workflow {
     //
     // WORKFLOW: Run main workflow
     //
-    GROTHLAB_CREPAS ()
+    GROTHLAB_CREPAS (
+        PIPELINE_INITIALISATION.out.region_sets
+    )
 
     //
     // SUBWORKFLOW: Run completion tasks

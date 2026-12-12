@@ -23,6 +23,17 @@
                     "help_text": "You will need to create a design file with information about the samples in your experiment before running the pipeline. Use this parameter to specify its location. See [usage docs](https://crepas.grothlab.workers.dev/usage/).",
                     "fa_icon": "fas fa-file-csv"
                 },
+                "region_sets": {
+                    "type": "string",
+                    "format": "file-path",
+                    "mimetype": "text/csv",
+                    "pattern": "^\\S+\\.(csv|tsv|yaml|json)$",
+                    "schema": "assets/schema_region_sets.json",
+                    "exists": true,
+                    "description": "Path to a samplesheet of region sets (BED files) to profile and summarise the coverage, partition and RFD tracks over.",
+                    "help_text": "Each row is one region set: a name, a BED file and, optionally, how to split it into classes (a class column, or the classes of another region set it overlaps), the deepTools computeMatrix geometry and whether to summarise the signal per region as box plots. Use it, for example, to compare ChOR-seq or SCAR-seq signal between early- and late-replicating domains from a Repli-seq run, or around initiation zones from an OK-seq run. See the [usage docs](https://crepas.grothlab.workers.dev/usage/).",
+                    "fa_icon": "fas fa-layer-group"
+                },
                 "fragment_size": {
                     "type": "integer",
                     "description": "Estimated fragment size used to extend single-end reads.",

@@ -7,7 +7,8 @@
 
 1. [Samplesheet input](#samplesheet-input)
 2. [Reference genome files](#reference-genome-files)
-3. [Running the pipeline](#running-the-pipeline)
+3. [Region sets](#region-sets)
+4. [Running the pipeline](#running-the-pipeline)
    1. [Parameters](#parameters)
    2. [Updating the pipeline](#updating-the-pipeline)
    3. [Reproducibility](#reproducibility)
@@ -138,6 +139,41 @@ wget -L https://www.encodeproject.org/files/ENCFF356LFX/@@download/ENCFF356LFX.b
 ```
 
 > **NB:** A detailed description of the different versions of the files can be found [here](https://sites.google.com/site/anshulkundaje/projects/blacklists). Also, to to see which blacklist bed files are assigned by default to the respective reference genome check the [igenomes.config](conf/igenomes.config).
+
+## Region sets
+
+By default the coverage tracks are profiled over genes (`--skip_genes_plotprofile` turns this off). With `--region_sets` you can profile them over any other regions too, for example the replication-timing domains of a Repli-seq run or the initiation zones of an OK-seq run, which lets you combine the results of different assays processed with crepas. Region sets are profiled with the coverage tracks of every sample, and also with the partition (SCAR-seq, eSPAN) and RFD (OK-seq) tracks.
+
+`--region_sets` is a samplesheet with one row per BED file. Rows with the same `name` make up one region set, and each row is one class of it, so the classes are compared in the same plot, in row order:
+
+```csv title="region_sets.csv"
+name,class,bed,mode,upstream,downstream,body_length,bin_size
+rt_domains,early,/path/to/Repli-seq_mESC.mLb.mkD.flT1.flT3.50000bp.pooled.qn.smooth.loess.RT_domains.early.bed,scale_regions,500000,500000,1000000,10000
+rt_domains,late,/path/to/Repli-seq_mESC.mLb.mkD.flT1.flT3.50000bp.pooled.qn.smooth.loess.RT_domains.late.bed,,,,,
+initiation_zones,,/path/to/OK-seq_SRR7535256_bRep_1.mLb.mkD.flT1.flT3.flTbl.rpm.RFD.w1000.s30.d30.z1.collect.flT_by_counts.init_zones.rm_overlaps.bed,reference_point,50000,50000,,1000
+```
+
+| Column            | Description                                                                                                                                                                                                                            |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`            | Name of the region set, used in output file and directory names. Letters, digits, `_`, `.` and `-` only.                                                                                                                               |
+| `class`           | Label of the class, shown in the plots. Can be left empty if the region set has a single row; it is then labelled with its name.                                                                                                       |
+| `bed`             | BED file (optionally gzipped; narrowPeak and broadPeak files work too). Within a region set the BED files need different file names.                                                                                                   |
+| `mode`            | `reference_point` (default) or `scale_regions`, as in deepTools computeMatrix.                                                                                                                                                         |
+| `reference_point` | `center` (default), `TSS` or `TES`, in `reference_point` mode. `TSS` and `TES` follow the strand in column 6 of the BED file.                                                                                                          |
+| `upstream`        | Distance upstream of the reference point or region start, in bp (default 5000).                                                                                                                                                        |
+| `downstream`      | Distance downstream of the reference point or region end, in bp (default 5000).                                                                                                                                                        |
+| `body_length`     | Length every region is scaled to in `scale_regions` mode, in bp (default 5000).                                                                                                                                                        |
+| `bin_size`        | computeMatrix bin size, in bp (default `--coverage_bin_size`). Use a larger bin for large regions, such as replication-timing domains, to keep the matrices small. `upstream`, `downstream` and `body_length` must be multiples of it. |
+| `boxplot`         | Whether to also plot the mean signal of each region as box plots per class (default `true`): over the scaled region body in `scale_regions` mode, over the whole window in `reference_point` mode.                                     |
+
+The geometry columns (`mode` to `boxplot`) apply to the whole region set: give them on one of its rows, or the same value on every row. Regions on chromosomes without signal are skipped, so the BED files must use the chromosome names and assembly of the reference genome.
+
+To split one set of regions by the classes of another, for example initiation zones into those in early- and late-replicating domains, intersect them before running the pipeline and give each part as a class:
+
+```bash
+bedtools intersect -u -f 0.5 -a initiation_zones.bed -b RT_domains.early.bed > initiation_zones.early.bed
+bedtools intersect -u -f 0.5 -a initiation_zones.bed -b RT_domains.late.bed > initiation_zones.late.bed
+```
 
 ## Running the pipeline
 
