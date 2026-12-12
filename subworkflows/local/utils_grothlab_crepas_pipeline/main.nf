@@ -31,7 +31,8 @@ workflow PIPELINE_INITIALISATION {
     monochrome_logs   // boolean: Do not use coloured log outputs
     nextflow_cli_args //   array: List of positional nextflow CLI args
     outdir            //  string: The output directory where the results will be saved
-    _input            //  string: Path to input samplesheet
+    input             //  string: Path to input samplesheet
+    region_sets       //  string: Path to region sets samplesheet (--region_sets)
     help              // boolean: Display help message and exit
     help_full         // boolean: Show the full help message
     show_hidden       // boolean: Show hidden parameters in the help message
@@ -109,13 +110,41 @@ workflow PIPELINE_INITIALISATION {
     validateInputParameters()
 
     //
-    // Region sets for the deepTools profiles (--region_sets). Parsed here, before any channel of
-    // the main workflow exists, so that an error in the samplesheet is shown instead of being
-    // hidden behind errors from operators that are already running.
+    // Region sets for the deepTools profiles (--region_sets).
     //
-    ch_region_sets = params.region_sets
-        ? channel.fromList(parseRegionSets(samplesheetToList(params.region_sets, "${projectDir}/assets/schema_region_sets.json")))
+    ch_region_sets = region_sets
+        ? channel.fromList(parseRegionSets(samplesheetToList(region_sets, "${projectDir}/assets/schema_region_sets.json")))
         : channel.empty()
+
+    //
+    // Create channel from input file provided through params.input
+    //
+    channel
+        .fromList(samplesheetToList(input, "${projectDir}/assets/schema_input.json"))
+        .map {
+            meta, fastq_1, fastq_2, fastq_umi ->
+                def meta_clone = meta.clone()
+                if (!fastq_2) {
+                    meta_clone.single_end = true
+                    if (!fastq_umi) {
+                        meta_clone.sep_umi_fq = false
+                        return [ meta_clone, [ fastq_1 ] ]
+                    } else {
+                        meta_clone.sep_umi_fq = true
+                        return [ meta_clone, [ fastq_1, fastq_umi ] ]
+                    }
+                } else {
+                    meta_clone.single_end = false
+                    if (!fastq_umi) {
+                        meta_clone.sep_umi_fq = false
+                        return [ meta_clone, [ fastq_1, fastq_2 ] ]
+                    } else {
+                        meta_clone.sep_umi_fq = true
+                        return [ meta_clone, [ fastq_1, fastq_2, fastq_umi ] ]
+                    }
+                }
+        }
+        .set { ch_samplesheet }
 
     //
     // Create the directory of the nf-prov RO-Crate (`prov` in nextflow.config)
@@ -124,6 +153,7 @@ workflow PIPELINE_INITIALISATION {
     file("${outdir}/pipeline_info/provenance").mkdirs()
 
     emit:
+    samplesheet = ch_samplesheet // channel: [ val(meta), [ reads ] ]
     region_sets = ch_region_sets // channel: [ val(meta), [ beds ] ]
 }
 

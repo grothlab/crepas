@@ -31,7 +31,8 @@ include { PIPELINE_COMPLETION     } from './subworkflows/local/utils_grothlab_cr
 workflow GROTHLAB_CREPAS {
 
     take:
-    ch_region_sets // channel: [ val(meta), [ beds ] ] (--region_sets)
+    ch_samplesheet // channel: [ val(meta), [ reads ] ]
+    ch_region_sets // channel: [ val(meta), [ beds ] ]
 
     main:
     ch_versions = channel.empty()
@@ -126,6 +127,7 @@ workflow GROTHLAB_CREPAS {
     // WORKFLOW: Run grothlab/crepas workflow
     //
     CREPAS (
+        ch_samplesheet,
         ch_versions,
         PREPARE_GENOME.out.fasta_to_align,
         PREPARE_GENOME.out.fai_to_align,
@@ -184,6 +186,7 @@ workflow {
         args,
         params.outdir,
         params.input,
+        params.region_sets,
         params.help,
         params.help_full,
         params.show_hidden
@@ -193,6 +196,7 @@ workflow {
     // WORKFLOW: Run main workflow
     //
     GROTHLAB_CREPAS (
+        PIPELINE_INITIALISATION.out.samplesheet,
         PIPELINE_INITIALISATION.out.region_sets
     )
 

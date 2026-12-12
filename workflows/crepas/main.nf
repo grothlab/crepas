@@ -11,7 +11,6 @@ include { COMPUTEMATRIX_BOXPLOT                                       } from '..
 //
 // SUBWORKFLOWS: Consisting of a mix of local and nf-core/modules
 //
-include { samplesheetToList                } from 'plugin/nf-schema'
 include { paramsSummaryMap                                                  } from 'plugin/nf-schema'
 include { paramsSummaryMultiqc                                              } from '../../subworkflows/nf-core/utils_nfcore_pipeline'
 include { softwareVersionsToYAML                                            } from '../../subworkflows/nf-core/utils_nfcore_pipeline'
@@ -77,6 +76,7 @@ include { BAM_STATS_SAMTOOLS                                                } fr
 
 workflow CREPAS {
     take:
+    ch_samplesheet            // channel: [ val(meta), [ reads ] ]
     ch_versions               // channel: [ path(versions.yml) ]
     ch_fasta                  // channel: path(genome.fa)
     ch_fai                    // channel: path(genome.fai)
@@ -155,40 +155,10 @@ workflow CREPAS {
     ch_te_counting_qc_clustering_header = channel.value(file("${projectDir}/assets/multiqc/te_counting_qc_clustering_header.txt", checkIfExists: true))
 
     //
-    // Create channel from input file provided through params.input
-    //
-    channel
-        .fromList(samplesheetToList(params.input, "${projectDir}/assets/schema_input.json"))
-        .map {
-            meta, fastq_1, fastq_2, fastq_umi ->
-                def meta_clone = meta.clone()
-                if (!fastq_2) {
-                    meta_clone.single_end = true
-                    if (!fastq_umi) {
-                        meta_clone.sep_umi_fq = false
-                        return [ meta_clone, [ fastq_1 ] ]
-                    } else {
-                        meta_clone.sep_umi_fq = true
-                        return [ meta_clone, [ fastq_1, fastq_umi ] ]
-                    }
-                } else {
-                    meta_clone.single_end = false
-                    if (!fastq_umi) {
-                        meta_clone.sep_umi_fq = false
-                        return [ meta_clone, [ fastq_1, fastq_2 ] ]
-                    } else {
-                        meta_clone.sep_umi_fq = true
-                        return [ meta_clone, [ fastq_1, fastq_2, fastq_umi ] ]
-                    }
-                }
-        }
-        .set { ch_fastq }
-
-    //
     // SUBWORKFLOW: Extra validation of input samplesheet
     //
     INPUT_CHECK (
-        ch_fastq,
+        ch_samplesheet,
         params.seq_center
     )
 
