@@ -700,4 +700,5 @@ workflow BAM_CREATE_PARTITIONS {
 
     emit:
     tab      = PARTITION_OR_RFD_SMOOTH.out.rfd       // channel: [ val(meta), [ tab ] ]
+    bigwig   = UCSC_BEDGRAPHTOBIGWIG_PARTITIONS.out.bigwig // channel: [ val(meta), path(bigWig) ]; final partition (SCAR-seq, eSPAN) and RFD (OK-seq) tracks
 }

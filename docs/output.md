@@ -412,6 +412,23 @@ The results from deepTools plotProfile gives you a quick visualisation for the g
 
 ![MultiQC - deepTools plotProfile plot](images/mqc_deeptools_plotProfile_plot.png)
 
+### Region sets
+
+<details markdown="1" open>
+    <summary>Output files</summary>
+
+- `<aligner>/mergedLibrary/<exp_type>/region_sets/<name>/<antibody>/[partition|RFD/]<normalisation>/[bRep_avg/]`
+  - `*.<name>.computeMatrix.mat.gz`, `*.<name>.computeMatrix.vals.mat.tab`: deepTools computeMatrix output, with one region group per class of the region set.
+  - `*.<name>.plotProfile.pdf`, `*.<name>.plotProfile.tab`: profiles, one panel per class with the samples as lines.
+  - `*.<name>.plotHeatmap.pdf`, `*.<name>.plotHeatmap.mat.tab`: heatmaps, one per sample with the classes stacked, and their profiles with the classes as lines.
+  - `*.<name>.region_boxplot.pdf`: box plots of the mean signal of each region, one box per sample within each class.
+  - `*.<name>.region_values.tsv`: the mean signal of each region (rows) in each sample (columns), with its class.
+  - `*.<name>.region_summary.tsv`: per class and sample, the number of regions (and of regions with data), and the mean, quartiles and median of the per-region means.
+
+</details>
+
+Made for each region set given with `--region_sets` (see [Region sets](usage.md#region-sets)) and each group of tracks that the gene profiles are made for: the samples of one antibody and experiment type, per normalisation and replicate averaging. Besides the coverage tracks, region sets are also profiled with the partition tracks of SCAR-seq and eSPAN samples (`partition/`) and the RFD tracks of OK-seq samples (`RFD/`). The box plots average each region over its scaled body in `scale_regions` mode and over the whole window in `reference_point` mode; bins without signal count as zero for coverage tracks (unless `--coverage_skip_nas`) and are left out for partition and RFD tracks.
+
 ### Repli-seq replication-timing tracks
 
 <details markdown="1" open>

@@ -1,0 +1,178 @@
+{
+    "sarscov2 - scale-regions matrix - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "scale_regions"
+                        },
+                        "scale_regions.region_values.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "scale_regions"
+                        },
+                        "scale_regions.region_summary.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "2": [
+                    [
+                        {
+                            "id": "scale_regions"
+                        },
+                        "scale_regions.region_boxplot.pdf:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "3": [
+                    [
+                        "COMPUTEMATRIX_BOXPLOT",
+                        "python",
+                        "3.12.8"
+                    ]
+                ],
+                "4": [
+                    [
+                        "COMPUTEMATRIX_BOXPLOT",
+                        "numpy",
+                        "2.2.2"
+                    ]
+                ],
+                "5": [
+                    [
+                        "COMPUTEMATRIX_BOXPLOT",
+                        "matplotlib",
+                        "3.10.0"
+                    ]
+                ],
+                "plot": [
+                    [
+                        {
+                            "id": "scale_regions"
+                        },
+                        "scale_regions.region_boxplot.pdf:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "summary": [
+                    [
+                        {
+                            "id": "scale_regions"
+                        },
+                        "scale_regions.region_summary.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "values": [
+                    [
+                        {
+                            "id": "scale_regions"
+                        },
+                        "scale_regions.region_values.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "versions_matplotlib": [
+                    [
+                        "COMPUTEMATRIX_BOXPLOT",
+                        "matplotlib",
+                        "3.10.0"
+                    ]
+                ],
+                "versions_numpy": [
+                    [
+                        "COMPUTEMATRIX_BOXPLOT",
+                        "numpy",
+                        "2.2.2"
+                    ]
+                ],
+                "versions_python": [
+                    [
+                        "COMPUTEMATRIX_BOXPLOT",
+                        "python",
+                        "3.12.8"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-11-30T23:00:09.49067501",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "sarscov2 - scale-regions matrix, two groups, two samples": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "scale_regions"
+                    },
+                    "scale_regions.region_values.tsv:md5,c381515bb11e5d4557507ac9476ba072"
+                ]
+            ],
+            [
+                [
+                    {
+                        "id": "scale_regions"
+                    },
+                    "scale_regions.region_summary.tsv:md5,bb13e643b9f9bbb9f893b7407b04f977"
+                ]
+            ],
+            "scale_regions.region_boxplot.pdf",
+            {
+                "versions_matplotlib": [
+                    [
+                        "COMPUTEMATRIX_BOXPLOT",
+                        "matplotlib",
+                        "3.10.0"
+                    ]
+                ],
+                "versions_numpy": [
+                    [
+                        "COMPUTEMATRIX_BOXPLOT",
+                        "numpy",
+                        "2.2.2"
+                    ]
+                ],
+                "versions_python": [
+                    [
+                        "COMPUTEMATRIX_BOXPLOT",
+                        "python",
+                        "3.12.8"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-11-30T22:57:07.04315699",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "sarscov2 - reference-point matrix, two groups, two samples": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "reference_point"
+                    },
+                    "reference_point.region_values.tsv:md5,f1a46c6b80a8a4e52a7b782163ffd550"
+                ]
+            ],
+            [
+                [
+                    {
+                        "id": "reference_point"
+                    },
+                    "reference_point.region_summary.tsv:md5,72e0bbf72087158332543203d5593ac0"
+                ]
+            ],
+            "reference_point.region_boxplot.pdf"
+        ],
+        "timestamp": "2026-11-30T22:58:30.016703713",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

@@ -65,7 +65,7 @@ The pipeline is built using [Nextflow](https://www.nextflow.io), a workflow tool
 
 17. Creation of coverage tracks (with a specified bin size) and applying multiple [normalization methods](https://crepas.grothlab.workers.dev/output/#normalized-bigwig-files) accounting for spike-in ([`deepTools`](https://deeptools.readthedocs.io/en/develop/content/tools/bamCoverage.html))
 
-18. Generating gene-body meta-profile from coverage files ([`deepTools`](https://deeptools.readthedocs.io/en/develop/content/tools/plotProfile.html))
+18. Generating gene-body meta-profile from coverage files, and profiles and box plots of the coverage, partition and RFD tracks over [region sets](https://crepas.grothlab.workers.dev/usage/#region-sets) given as BED files, such as replication-timing domains or initiation zones ([`deepTools`](https://deeptools.readthedocs.io/en/develop/content/tools/plotProfile.html))
 
 19. Counting of reads mapping on transposable elements instances ([`TElocal`](https://github.com/mhammell-laboratory/TElocal)) and subfamilies ([`TEcount`](https://github.com/mhammell-laboratory/TEtranscripts?tab=readme-ov-file#tecount))
 

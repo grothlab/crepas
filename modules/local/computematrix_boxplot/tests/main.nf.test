@@ -1,0 +1,130 @@
+nextflow_process {
+
+    name "Test Process COMPUTEMATRIX_BOXPLOT"
+    script "../main.nf"
+    process "COMPUTEMATRIX_BOXPLOT"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_local"
+    tag "computematrix_boxplot"
+    tag "deeptools/computematrix"
+    tag "ucsc/bedgraphtobigwig"
+
+    setup {
+
+        run("UCSC_BEDGRAPHTOBIGWIG") {
+            script "../../../nf-core/ucsc/bedgraphtobigwig/main.nf"
+            process {
+                """
+                input[0] = [
+                    [ id:'bedgraph_track' ],
+                    file(params.modules_testdata_base_path + 'genomics/sarscov2/illumina/bedgraph/test.bedgraph', checkIfExists: true)
+                ]
+                input[1] = file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/genome.sizes', checkIfExists: true)
+                """
+            }
+        }
+
+        run("DEEPTOOLS_COMPUTEMATRIX", alias: "DEEPTOOLS_COMPUTEMATRIX_SCALE") {
+            script "../../../nf-core/deeptools/computematrix/main.nf"
+            process {
+                """
+                input[0] = UCSC_BEDGRAPHTOBIGWIG.out.bigwig.map { meta, bw ->
+                    [
+                        [ id:'scale_regions' ],
+                        [ file(params.modules_testdata_base_path + 'genomics/sarscov2/illumina/bigwig/test.bigwig', checkIfExists: true), bw ],
+                        [
+                            file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/bed/test.bed', checkIfExists: true),
+                            file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/bed/test2.bed', checkIfExists: true)
+                        ]
+                    ]
+                }
+                """
+            }
+        }
+
+        run("DEEPTOOLS_COMPUTEMATRIX", alias: "DEEPTOOLS_COMPUTEMATRIX_POINT") {
+            script "../../../nf-core/deeptools/computematrix/main.nf"
+            process {
+                """
+                input[0] = UCSC_BEDGRAPHTOBIGWIG.out.bigwig.map { meta, bw ->
+                    [
+                        [ id:'reference_point' ],
+                        [ file(params.modules_testdata_base_path + 'genomics/sarscov2/illumina/bigwig/test.bigwig', checkIfExists: true), bw ],
+                        [
+                            file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/bed/test.bed', checkIfExists: true),
+                            file(params.modules_testdata_base_path + 'genomics/sarscov2/genome/bed/test2.bed', checkIfExists: true)
+                        ]
+                    ]
+                }
+                """
+            }
+        }
+    }
+
+    test("sarscov2 - scale-regions matrix, two groups, two samples") {
+
+        when {
+            process {
+                """
+                input[0] = DEEPTOOLS_COMPUTEMATRIX_SCALE.out.matrix
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(
+                    process.out.values,
+                    process.out.summary,
+                    file(process.out.plot[0][1]).name,
+                    process.out.findAll { key, val -> key.startsWith('versions') }
+                ).match() }
+            )
+        }
+    }
+
+    test("sarscov2 - reference-point matrix, two groups, two samples") {
+
+        when {
+            process {
+                """
+                input[0] = DEEPTOOLS_COMPUTEMATRIX_POINT.out.matrix
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(
+                    process.out.values,
+                    process.out.summary,
+                    file(process.out.plot[0][1]).name
+                ).match() }
+            )
+        }
+    }
+
+    test("sarscov2 - scale-regions matrix - stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = DEEPTOOLS_COMPUTEMATRIX_SCALE.out.matrix
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

@@ -1,0 +1,140 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "computematrix_boxplot"
+description: Box plots of the mean signal per region, by region group and sample, from a deepTools computeMatrix matrix
+keywords:
+  - deeptools
+  - computematrix
+  - box plot
+  - region set
+  - bigwig
+tools:
+  - "deepTools":
+      description: |
+        Tools for the analysis of high-throughput sequencing data. The matrix read here is the
+        output of computeMatrix: one row per region, one block of bins per sample, and a JSON
+        header with the sample and region-group boundaries. The pipeline's
+        `computematrix_boxplot.py` averages the bins of each region and sample (the scaled
+        region body in scale-regions mode, the whole window in reference-point mode) and plots
+        the per-region means, with numpy and matplotlib from the deepTools container.
+      homepage: https://github.com/deeptools/deepTools
+      documentation: https://deeptools.readthedocs.io/en/develop/content/tools/computeMatrix.html
+      doi: "10.1093/nar/gkw257"
+      licence: ["MIT"]
+      identifier: "biotools:deeptools"
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. [ id:'test' ]
+    - matrix:
+        type: file
+        description: |
+          deepTools computeMatrix output, in scale-regions or reference-point mode. Each region
+          group (one BED file given to computeMatrix) is plotted as one group of boxes.
+        pattern: "*.mat.gz"
+        ontologies: []
+output:
+  values:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. [ id:'test' ]
+      - "*.region_values.tsv":
+          type: file
+          description: |
+            One row per region: chrom, start, end, name, region group and the mean signal of
+            each sample (`NA` for regions without data).
+          pattern: "*.region_values.tsv"
+          ontologies:
+            - edam: "http://edamontology.org/format_3475" # TSV
+  summary:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. [ id:'test' ]
+      - "*.region_summary.tsv":
+          type: file
+          description: |
+            One row per region group and sample: number of regions, number with data, mean,
+            first quartile, median and third quartile of the per-region means.
+          pattern: "*.region_summary.tsv"
+          ontologies:
+            - edam: "http://edamontology.org/format_3475" # TSV
+  plot:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. [ id:'test' ]
+      - "*.region_boxplot.pdf":
+          type: file
+          description: Box plots of the per-region means, one box per sample within each region group.
+          pattern: "*.region_boxplot.pdf"
+          ontologies:
+            - edam: "http://edamontology.org/format_3508" # PDF
+  versions_python:
+    - - "${task.process}":
+          type: string
+          description: The name of the process
+      - "python":
+          type: string
+          description: The name of the tool
+      - "python3 --version | sed 's/Python //'":
+          type: eval
+          description: The expression to obtain the version of the tool
+  versions_numpy:
+    - - "${task.process}":
+          type: string
+          description: The name of the process
+      - "numpy":
+          type: string
+          description: The name of the tool
+      - "python3 -c 'import numpy; print(numpy.__version__)'":
+          type: eval
+          description: The expression to obtain the version of the tool
+  versions_matplotlib:
+    - - "${task.process}":
+          type: string
+          description: The name of the process
+      - "matplotlib":
+          type: string
+          description: The name of the tool
+      - "MPLCONFIGDIR=$PWD/.mplconfig python3 -c 'import matplotlib; print(matplotlib.__version__)'":
+          type: eval
+          description: The expression to obtain the version of the tool
+topics:
+  versions:
+    - - "${task.process}":
+          type: string
+          description: The name of the process
+      - "python":
+          type: string
+          description: The name of the tool
+      - "python3 --version | sed 's/Python //'":
+          type: eval
+          description: The expression to obtain the version of the tool
+    - - "${task.process}":
+          type: string
+          description: The name of the process
+      - "numpy":
+          type: string
+          description: The name of the tool
+      - "python3 -c 'import numpy; print(numpy.__version__)'":
+          type: eval
+          description: The expression to obtain the version of the tool
+    - - "${task.process}":
+          type: string
+          description: The name of the process
+      - "matplotlib":
+          type: string
+          description: The name of the tool
+      - "MPLCONFIGDIR=$PWD/.mplconfig python3 -c 'import matplotlib; print(matplotlib.__version__)'":
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@samuelruizperez"
+maintainers:
+  - "@samuelruizperez"
