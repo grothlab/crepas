@@ -989,13 +989,13 @@ workflow CREPAS {
         ch_bigwigs_profile
             .map { meta, bw ->
                 def antibody = meta.antibody ?: meta.input_control_of_antibody
-                [ [ antibody, meta.exp_type, meta.track, meta.norm_factor_type, meta.signal_vs_input_operation, meta.signal_minus_input ?: false, meta.averaged_brep ], meta, bw ]
+                [ [ antibody, meta.exp_type, meta.track, meta.norm_factor_type, meta.signal_vs_input_operation, meta.signal_minus_input ?: false, meta.signal_over_input ?: false, meta.averaged_brep ], meta, bw ]
             }
             .groupTuple(by: 0)
             .map { key, metas, bws ->
                 // Sort by sample id, keeping each bigWig next to its id so plot labels match files
                 def pairs = [ metas, bws ].transpose().sort { pair -> pair[0].id }
-                def (antibody, exp_type, track, norm_factor_type, signal_vs_input_op, signal_minus_input, averaged_brep) = key
+                def (antibody, exp_type, track, norm_factor_type, signal_vs_input_op, signal_minus_input, signal_over_input, averaged_brep) = key
                 def meta_new = pairs[0][0].clone()
                 meta_new.id = exp_type + '_' +
                     (antibody ? antibody : 'no_antibody') +
@@ -1003,6 +1003,7 @@ workflow CREPAS {
                     '_' + norm_factor_type +
                     (signal_vs_input_op ? '_' + signal_vs_input_op : '') +
                     (signal_minus_input ? '_smi' : '') +
+                    (signal_over_input ? '_soi' : '') +
                     (averaged_brep ? '_bRep_avg' : '')
                 meta_new.antibody = antibody
                 meta_new.ids = pairs.collect { pair -> pair[0].id }
