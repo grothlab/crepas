@@ -8,7 +8,7 @@ process PARTITION_OR_RFD_PLOT {
         'community.wave.seqera.io/library/bioconductor-genomicalignments_bioconductor-genomicfeatures_pip_python_pruned:6979014ed3536274' }"
 
     input:
-    tuple val(meta), path(partition), path(strandedinput), path(minusinput), path(rfd_files), path(initiation_zones)
+    tuple val(meta), path(partition), path(strandedinput), path(inputcorrected), path(rfd_files), path(initiation_zones)
     tuple val(meta2), path(blacklist)
     tuple val(meta3), path(chrom_sizes)
 
@@ -29,6 +29,10 @@ process PARTITION_OR_RFD_PLOT {
     tuple val(meta), path("*_plot_raw.iqr.png"),      emit: plot_raw_iqr_png
     tuple val(meta), path("*_quantile_values.tsv"),   emit: quantile_values
     tuple val(meta), path("*_mean_values.tsv"),    emit: mean_values
+    tuple val(meta), path("*_plot_pooled.pdf"),        emit: plot_pooled_pdf
+    tuple val(meta), path("*_plot_pooled.png"),        emit: plot_pooled_png
+    tuple val(meta), path("*_pooled_values.tsv"),      emit: pooled_values
+    tuple val(meta), path("*_pooled_amplitudes.tsv"),  emit: pooled_amplitudes
     tuple val(meta), path("*_violin_plot_raw.pdf"),    emit: violin_pdf, optional:true
     tuple val(meta), path("*_violin_plot_raw.png"),    emit: violin_png, optional:true
     tuple val(meta), path("*_violin_values.tsv"),  emit: violin_values
@@ -51,7 +55,7 @@ process PARTITION_OR_RFD_PLOT {
     def args               = task.ext.args ?: ''
     def prefix             = task.ext.prefix ?: "${meta.id}"
     def partition_arg      = partition ? "--partition_files ${partition.join(' ')}" : ''
-    def minusinput_arg     = minusinput ? "--minusinput_partition_files ${minusinput.join(' ')}" : ''
+    def inputcorrected_arg = inputcorrected ? "--inputcorrected_partition_files ${inputcorrected.join(' ')}" : ''
     def strandedinput_arg  = strandedinput ? "--strandedinput_partition_files ${strandedinput.join(' ')}" : ''
     def rfd_arg            = rfd_files ? "--rfd_files ${rfd_files.join(' ')}" : ''
     def iz_arg             = initiation_zones ? "--initiation_zones ${initiation_zones}" : ''
@@ -60,7 +64,7 @@ process PARTITION_OR_RFD_PLOT {
     """
     partition_or_rfd_plot.R \\
         ${partition_arg} \\
-        ${minusinput_arg} \\
+        ${inputcorrected_arg} \\
         ${strandedinput_arg} \\
         ${rfd_arg} \\
         ${iz_arg} \\
@@ -87,6 +91,10 @@ process PARTITION_OR_RFD_PLOT {
     touch  ${prefix}_plot_raw.sd.pdf
     touch  ${prefix}_plot_raw.sd.png
     touch  ${prefix}_mean_values.tsv
+    touch  ${prefix}_plot_pooled.pdf
+    touch  ${prefix}_plot_pooled.png
+    touch  ${prefix}_pooled_values.tsv
+    touch  ${prefix}_pooled_amplitudes.tsv
     touch  ${prefix}_plot_smoothed.iqr.pdf
     touch  ${prefix}_plot_smoothed.iqr.png
     touch  ${prefix}_plot_raw.iqr.pdf

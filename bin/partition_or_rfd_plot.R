@@ -145,7 +145,7 @@ parser$add_argument("-a","--partition_files",
                     nargs = '+',
                     help = "Partition file(s), e.g. from SCAR-seq or eSPAN. It can be a single file path or a space-separated list of quoted file paths. If multiple files are provided, they will be plotted in the same figure.")
 
-parser$add_argument("-d","--minusinput_partition_files", action = "store",
+parser$add_argument("-d","--inputcorrected_partition_files", action = "store",
                     type = "character",
                     nargs = '+',
                     help = "Input-corrected partition file(s), in the same sample order as --partition_files. It can be a single file path or a space-separated list of quoted file paths. If multiple files are provided, they will be plotted in the same figure.")
@@ -261,12 +261,28 @@ parser$add_argument("--profile_test_threshold", action = "store",
 parser$add_argument("--seed", action = "store",
                     default = 1,
                     type = "integer",
-                    help = "Random seed of the permutation tests, so that their p-values are reproducible [default: 1]")
+                    help = "Random seed of the permutation tests and of the bootstrap of the pooled profiles, so that their results are reproducible [default: 1]")
+
+parser$add_argument("--input_correction", action = "store",
+                    default = "subtraction",
+                    choices = c("subtraction", "ratio"),
+                    type = "character",
+                    help = "How the tables of --inputcorrected_partition_files were corrected with the stranded input: 'subtraction' (input-subtracted) or 'ratio' (input ratio-corrected). The pooled profiles apply the same correction to the pooled values, and their facet is labelled with it [default: subtraction]")
+
+parser$add_argument("--pooled_bin_size", action = "store",
+                    default = NULL,
+                    type = "double",
+                    help = "Bin size (kb) of the distance axis of the pooled profiles, in which the values of all initiation zones are summed [default: --profile_test_bin_size]")
+
+parser$add_argument("--pooled_bootstrap", action = "store",
+                    default = 1000,
+                    type = "integer",
+                    help = "Number of bootstrap resamples of the initiation zones for the 95% confidence intervals of the pooled profiles and amplitudes; 0 leaves them out [default: 1000]")
 
 opt <- parser$parse_args()
 
 opt_partition_files <- opt$partition_files
-opt_minusinput_partition_files <- opt$minusinput_partition_files
+opt_inputcorrected_partition_files <- opt$inputcorrected_partition_files
 opt_strandedinput_partition_files <- opt$strandedinput_partition_files
 opt_rfd_files <- opt$rfd_files
 opt_rfd_exp_type <- opt$rfd_exp_type
@@ -291,6 +307,9 @@ opt_profile_test_bin_size <- opt$profile_test_bin_size
 opt_profile_test_permutations <- opt$profile_test_permutations
 opt_profile_test_threshold <- opt$profile_test_threshold
 opt_seed <- opt$seed
+opt_input_correction <- opt$input_correction
+opt_pooled_bin_size <- opt$pooled_bin_size
+opt_pooled_bootstrap <- opt$pooled_bootstrap
 
 if (!is.null(opt_newey_west_lag) && opt_newey_west_lag < 0) {
   stop("[", Sys.time(), "] ERROR: --newey_west_lag must be 0 or larger.")
@@ -303,6 +322,12 @@ if (opt_profile_test_permutations < 1) {
 }
 if (opt_profile_test_threshold <= 0 || opt_profile_test_threshold >= 1) {
   stop("[", Sys.time(), "] ERROR: --profile_test_threshold must be between 0 and 1.")
+}
+if (!is.null(opt_pooled_bin_size) && opt_pooled_bin_size <= 0) {
+  stop("[", Sys.time(), "] ERROR: --pooled_bin_size must be larger than 0.")
+}
+if (opt_pooled_bootstrap < 0) {
+  stop("[", Sys.time(), "] ERROR: --pooled_bootstrap must be 0 or larger.")
 }
 
 
@@ -321,7 +346,7 @@ for (file in opt_partition_files) {
 }
 
 # Check input-corrected partition files
-for (file in opt_minusinput_partition_files) {
+for (file in opt_inputcorrected_partition_files) {
   if (!file.exists(file)) {
     stop("Input-corrected partition file not found: ", file)
   }
@@ -1104,6 +1129,219 @@ ggsave(filename = file.path(opt_outdir, paste0(opt_prefix, ".", plot_suffix, "_p
 
 ggsave(filename = file.path(opt_outdir, paste0(opt_prefix, ".", plot_suffix, "_plot_smoothed.gam.png")),
        plot = smoothed_gam_plot, width = plot_width, height = 2.5, units = "in",
+       dpi = 600)
+
+
+# ===============================================================================
+# Pooled profiles: one partition per distance bin from the reads of all initiation zones
+# ===============================================================================
+# Coverage summed over all initiation zones per bin, so empty windows add nothing and the profile does not shrink with depth
+
+message("\n[", Sys.time(), "] Pooling the partition and RFD values of all initiation zones...")
+
+POOLED_BIN <- (if (is.null(opt_pooled_bin_size)) opt_profile_test_bin_size else opt_pooled_bin_size) * 1000
+pooled_zones <- IZ_gr$interval
+iz_sides <- tibble(break_ID = IZ_gr$interval, iz_start = IZ_gr$break_start, iz_end = IZ_gr$break_end)
+pooled_bins <- seq(floor(min(partition_df$dist, na.rm = TRUE) / POOLED_BIN),
+                   floor(max(partition_df$dist, na.rm = TRUE) / POOLED_BIN))
+pooled_sides <- c("upstream", "downstream")
+
+# Initiation zone weights: the first row is the estimate (all ones), the others bootstrap resamples
+set.seed(opt_seed)
+pooled_weights <- rbind(rep(1, length(pooled_zones)),
+                        if (opt_pooled_bootstrap > 0) {
+                          t(rmultinom(opt_pooled_bootstrap, length(pooled_zones),
+                                      rep(1 / length(pooled_zones), length(pooled_zones))))
+                        })
+
+# Sums of one table's normalized coverage per initiation zone (rows) and distance bin or side (columns).
+# The tables list (coverage + 1) * the normalization factor of the library, so the factor is taken
+# from them and the pseudocount left out.
+pooled_library <- function(df) {
+  norm_factor <- median(c(df$fwd_RPM / (df$fwd_counts + 1), df$rev_RPM / (df$rev_counts + 1)), na.rm = TRUE)
+  df <- df %>%
+    dplyr::inner_join(iz_sides, by = "break_ID") %>%
+    mutate(zone = match(break_ID, pooled_zones),
+           bin = floor(dist / POOLED_BIN),
+           side = dplyr::case_when(end < iz_start ~ "upstream",
+                                   start > iz_end ~ "downstream",
+                                   TRUE ~ NA_character_),
+           f = fwd_counts * norm_factor,
+           r = rev_counts * norm_factor)
+  zone_sums <- function(value, by, levels) {
+    m <- matrix(0, nrow = length(pooled_zones), ncol = length(levels))
+    s <- df %>%
+      dplyr::filter(!is.na(.data[[by]])) %>%
+      group_by(zone, key = .data[[by]]) %>%
+      summarise(v = sum(.data[[value]]), .groups = "drop")
+    m[cbind(s$zone, match(s$key, levels))] <- s$v
+    m
+  }
+  f <- zone_sums("f", "bin", pooled_bins)
+  r <- zone_sums("r", "bin", pooled_bins)
+  list(f = pooled_weights %*% f, r = pooled_weights %*% r,
+       f_side = pooled_weights %*% zone_sums("f", "side", pooled_sides),
+       r_side = pooled_weights %*% zone_sums("r", "side", pooled_sides),
+       n_iz = colSums(f + r > 0))
+}
+
+# Partition (sign = 1) or RFD (sign = -1) of pooled values; NA where a strand is negative or both are 0
+pooled_partition_of <- function(f, r, sign = 1) {
+  p <- sign * (f - r) / (f + r)
+  p[!is.finite(p) | f < 0 | r < 0] <- NA_real_
+  p
+}
+
+# Input correction of pooled values, per strand
+pooled_corrected <- function(sample, input) {
+  correct <- if (opt_input_correction == "ratio") `/` else `-`
+  list(f = correct(sample$f, input$f), r = correct(sample$r, input$r),
+       f_side = correct(sample$f_side, input$f_side), r_side = correct(sample$r_side, input$r_side),
+       n_iz = sample$n_iz)
+}
+
+# Estimate (first row) and 95% percentile bootstrap CI (other rows) of each column
+pooled_summary <- function(m) {
+  if (nrow(m) == 1) {
+    return(tibble(value = m[1, ], ci_low = NA_real_, ci_high = NA_real_))
+  }
+  tibble(value = m[1, ],
+         ci_low = apply(m[-1, , drop = FALSE], 2, quantile, 0.025, na.rm = TRUE, names = FALSE),
+         ci_high = apply(m[-1, , drop = FALSE], 2, quantile, 0.975, na.rm = TRUE, names = FALSE))
+}
+
+pooled_values_df <- tibble()
+pooled_amplitudes_df <- tibble()
+add_pooled <- function(pooled, sample, type, sign = 1) {
+  profile <- pooled_partition_of(pooled$f, pooled$r, sign)
+  side <- pooled_partition_of(pooled$f_side, pooled$r_side, sign)
+  pooled_values_df <<- bind_rows(pooled_values_df, tibble(
+    sample = sample, sample_type = type, sample_facet = type,
+    bin_start = pooled_bins * POOLED_BIN, bin_end = (pooled_bins + 1) * POOLED_BIN,
+    bin_center = (pooled_bins + 0.5) * POOLED_BIN, n_iz = pooled$n_iz,
+    fwd = pooled$f[1, ], rev = pooled$r[1, ]) %>%
+    bind_cols(pooled_summary(profile)))
+  pooled_amplitudes_df <<- bind_rows(pooled_amplitudes_df, tibble(
+    sample = sample, sample_type = type, sample_facet = type,
+    upstream = side[1, 1], downstream = side[1, 2]) %>%
+    bind_cols(pooled_summary(matrix((side[, 2] - side[, 1]) / 2, ncol = 1)) %>%
+                dplyr::rename(amplitude = value)))
+}
+
+partition_types <- setdiff(names(part_files), "partition_input_corrected")
+for (type in partition_types) {
+  for (pair_id in seq_along(part_files[[type]])) {
+    rows <- partition_df %>% dplyr::filter(sample_type == type, pair_id == .env$pair_id)
+    if (nrow(rows) == 0 || any(rows$duplicate %in% TRUE)) next
+    message("[", Sys.time(), "] (", rows$sample[1], ") Pooling ", type, " values...")
+    add_pooled(pooled_library(rows), strip_exp_type(rows$sample[1], opt_partition_exp_type), type)
+  }
+}
+
+# The input correction of each sample with its stranded input (same position in the file lists),
+# when input-corrected tables are plotted too
+if (length(part_files[["partition_input_corrected"]]) > 0 &&
+    length(part_files[["stranded_input_partition"]]) > 0) {
+  for (pair_id in seq_along(part_files[["partition"]])) {
+    sample_rows <- partition_df %>% dplyr::filter(sample_type == "partition", pair_id == .env$pair_id)
+    input_rows <- partition_df %>% dplyr::filter(sample_type == "stranded_input_partition", pair_id == .env$pair_id)
+    if (nrow(sample_rows) == 0 || nrow(input_rows) == 0) next
+    message("[", Sys.time(), "] (", sample_rows$sample[1], ") Pooling input-corrected values (", opt_input_correction, ")...")
+    add_pooled(pooled_corrected(pooled_library(sample_rows), pooled_library(input_rows)),
+               strip_exp_type(sample_rows$sample[1], opt_partition_exp_type), "partition_input_corrected")
+  }
+}
+
+if (HAS_RFD) {
+  for (rfd_label in unique(RFD_df$sample)) {
+    message("[", Sys.time(), "] (", rfd_label, ") Pooling RFD values...")
+    add_pooled(pooled_library(RFD_df %>% dplyr::filter(sample == rfd_label)), rfd_label, opt_rfd_exp_type, sign = -1)
+  }
+}
+
+write_tsv(pooled_values_df,
+          file = file.path(opt_outdir, paste0(opt_prefix, ".", plot_suffix, "_pooled_values.tsv")),
+          col_names = TRUE, na = "NA")
+write_tsv(pooled_amplitudes_df,
+          file = file.path(opt_outdir, paste0(opt_prefix, ".", plot_suffix, "_pooled_amplitudes.tsv")),
+          col_names = TRUE, na = "NA")
+
+message("\n[", Sys.time(), "] Creating pooled partition plot(s)...")
+
+# The RFD tables are drawn in every partition facet, as in the other profile plots
+pooled_plot_df <- pooled_values_df
+pooled_facets <- unique(pooled_values_df$sample_facet[pooled_values_df$sample_type != opt_rfd_exp_type])
+if (HAS_RFD && length(pooled_facets) > 0) {
+  pooled_plot_df <- bind_rows(
+    pooled_values_df %>% dplyr::filter(sample_type != opt_rfd_exp_type),
+    tidyr::expand_grid(pooled_values_df %>% dplyr::filter(sample_type == opt_rfd_exp_type) %>% dplyr::select(-sample_facet),
+                       sample_facet = pooled_facets))
+}
+pooled_labels <- c(sample_labels,
+                   "partition_input_corrected" = paste0(opt_partition_exp_type,
+                                                        ifelse(opt_input_correction == "ratio", " (input ratio)", " (input-subtracted)")))
+pooled_labels <- pooled_labels[!duplicated(names(pooled_labels), fromLast = TRUE)]
+if (num_types_with_files > 0) {
+  pooled_plot_df$sample_facet <- factor(pooled_plot_df$sample_facet,
+                                        levels = intersect(names(part_files), pooled_plot_df$sample_facet))
+}
+
+pooled_caption <- caption_lines(paste0("N = ", length(IZ_gr), " initiation zones"),
+                                paste0("Line: pooled over the initiation zones, ", POOLED_BIN / 1000, " kb bins"),
+                                if (opt_pooled_bootstrap > 0) paste0("Ribbon: 95% bootstrap CI (", opt_pooled_bootstrap,
+                                                                     " resamples of the initiation zones)"))
+
+pooled_plot <- ggplot(pooled_plot_df %>% dplyr::filter(!is.na(value)),
+                      aes(x = bin_center / 1000, y = value, color = sample, linetype = sample)) +
+  annotate("rect", xmin = -Inf, xmax = 0, ymin = -Inf, ymax = 0,
+           fill = "grey96") +
+  annotate("rect", xmin = 0, xmax = Inf, ymin = 0, ymax = Inf,
+           fill = "grey96") +
+  geom_vline(xintercept = 0, color = "grey70", linewidth = 0.3) +
+  geom_hline(yintercept = 0, color = "grey70", linewidth = 0.3) +
+  list(if (opt_pooled_bootstrap > 0) {
+    geom_ribbon(aes(ymin = ci_low, ymax = ci_high, fill = sample), linetype = 0, alpha = 0.2)
+  }) +
+  geom_line(linewidth = 0.3) +
+  scale_color_manual(values = line_colors) +
+  scale_linetype_manual(values = line_types) +
+  scale_fill_manual(values = line_colors) +
+  xlab("Distance from initiation zone center (kb)") +
+  ylab(ifelse(HAS_RFD, ifelse(num_types_with_files > 0, "Partition or RFD", "RFD"), "Partition")) +
+  labs(color = pooled_caption, linetype = pooled_caption, fill = pooled_caption) +
+  theme_bw(base_family = "Helvetica") +
+  theme(panel.grid.major = element_blank(),
+        panel.grid.minor = element_blank(),
+        legend.title = element_text(size = 5),
+        legend.title.position = "bottom",
+        axis.title = element_text(size = 6),
+        axis.text = element_text(size = 6),
+        legend.text = element_text(size = 6),
+        legend.key.size = unit(0.3, "cm"),
+        legend.key.width = legend_key_width,
+        legend.key = element_rect(color = NA, fill = NA),
+        strip.background = element_blank(),
+        strip.text = element_text(size = 7),
+        aspect.ratio = 1) +
+  guides(color = guide_legend(order = 1), linetype = guide_legend(order = 1),
+         fill = guide_legend(order = 1)) +
+  facet_wrap(~ sample_facet, nrow = 1, labeller = labeller(.cols = pooled_labels)) +
+  scale_y_continuous(expand = expansion(mult = c(0.11, 0.11))) +
+  annotate(geom = 'text', label = 'Lagging', x = -Inf, y = Inf, hjust = -0.13,
+          vjust = 2, size = 2) +
+  annotate(geom = 'text', label = 'Leading', x = -Inf, y = -Inf, hjust = -0.13,
+          vjust = -1.5, size = 2) +
+  annotate(geom = 'text', label = 'Lagging', x = Inf, y = -Inf, hjust = 1.13,
+          vjust = -1.5, size = 2) +
+  annotate(geom = 'text', label = 'Leading', x = Inf, y = Inf, hjust = 1.13,
+          vjust = 2, size = 2)
+
+message("\n[", Sys.time(), "] Saving pooled partition plot(s)...")
+ggsave(filename = file.path(opt_outdir, paste0(opt_prefix, ".", plot_suffix, "_plot_pooled.pdf")),
+       plot = pooled_plot, width = plot_width, height = 2.5, units = "in")
+
+ggsave(filename = file.path(opt_outdir, paste0(opt_prefix, ".", plot_suffix, "_plot_pooled.png")),
+       plot = pooled_plot, width = plot_width, height = 2.5, units = "in",
        dpi = 600)
 
 

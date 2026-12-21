@@ -35,7 +35,7 @@ input:
         type: file
         description: Optional stranded-input partition table(s) (12-column)
         pattern: "*.{tsv,bed}"
-    - minusinput:
+    - inputcorrected:
         type: file
         description: Optional input-corrected partition table(s) (12-column). Columns 6-7, used for `--rpm_cutoff`, are the input-subtracted normalized coverage in input-subtracted tables, and the normalized coverage of the sample in input ratio-corrected tables
         pattern: "*.{tsv,bed}"
@@ -202,6 +202,52 @@ output:
           type: file
           description: Per-sample mean partition/RFD value table
           pattern: "*_mean_values.tsv"
+          ontologies:
+            - edam: "http://edamontology.org/format_3475" # TSV
+  plot_pooled_pdf:
+    - - meta:
+          type: map
+          description: Groovy Map containing sample information
+      - "*_plot_pooled.pdf":
+          type: file
+          description: |
+            Pooled partition/RFD profiles (PDF): in each distance bin, one partition (RFD) from the
+            normalized forward and reverse coverage summed over all initiation zones, with a 95%
+            bootstrap confidence interval over the initiation zones. Unlike the mean profiles, they do
+            not shrink with the sequencing depth.
+          pattern: "*_plot_pooled.pdf"
+  plot_pooled_png:
+    - - meta:
+          type: map
+          description: Groovy Map containing sample information
+      - "*_plot_pooled.png":
+          type: file
+          description: Pooled partition/RFD profiles (PNG)
+          pattern: "*_plot_pooled.png"
+  pooled_values:
+    - - meta:
+          type: map
+          description: Groovy Map containing sample information
+      - "*_pooled_values.tsv":
+          type: file
+          description: |
+            Pooled profiles: per sample, partition type and distance bin, the number of initiation
+            zones with reads, the pooled forward and reverse values, the pooled partition (RFD) and its
+            95% bootstrap confidence interval
+          pattern: "*_pooled_values.tsv"
+          ontologies:
+            - edam: "http://edamontology.org/format_3475" # TSV
+  pooled_amplitudes:
+    - - meta:
+          type: map
+          description: Groovy Map containing sample information
+      - "*_pooled_amplitudes.tsv":
+          type: file
+          description: |
+            Pooled amplitude per sample and partition type: the pooled partitions (RFD) of the windows
+            upstream and downstream of the initiation zones, (downstream - upstream) / 2, and its 95%
+            bootstrap confidence interval
+          pattern: "*_pooled_amplitudes.tsv"
           ontologies:
             - edam: "http://edamontology.org/format_3475" # TSV
   violin_pdf:

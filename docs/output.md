@@ -1007,6 +1007,11 @@ The example figures below are from mouse (mm39) SCAR-seq H3K27me3 of two clones 
 
     - `*_mean_values.tsv` (`profile/`) and `*_quantile_values.tsv` (`quantile/`): the plotted means and SDs, and medians and quartiles, per sample and distance.
 
+  - Pooled profiles (`pooled/`). The mean profiles described above shrink when a sample has fewer reads, because the smoothing counts windows without reads as 0, so they should not be used to compare samples sequenced to different depths. Instead, the pooled profiles sum the coverage of all initiation zones in each distance bin (5 kb by default) and compute one partition (or RFD) from the sums. Their shape does not depend on depth and lower depth only widens the 95% confidence interval (bootstrap over the initiation zones).
+    - `*_plot_pooled.{pdf,png}`: one facet per partition type, with the RFD tables in grey. In the input-corrected facet, each sample's pooled coverage is corrected with that of its stranded input, by subtraction in the `*.smi.*` plots and by ratio in the `*.soi.*` plots. Bins where a subtracted strand goes below 0 are left empty: this is common for marks depleted around the initiation zones, such as H3K27me3, for which the input ratio is the better correction.
+    - `*_pooled_values.tsv`: per sample, partition type and bin, the pooled partition or RFD (`value`), its confidence interval, the pooled forward and reverse coverage, and the number of initiation zones with reads.
+    - `*_pooled_amplitudes.tsv`: per sample and partition type, the amplitude, (downstream - upstream) / 2, with its confidence interval, from the windows on each side of the initiation zones (as in the violin plots).
+
   - `*.scatter_plot.{pdf,png}` (`scatter/`): smoothed RFD against smoothed partition per window, with a linear fit and the Spearman correlation, one panel per partition sample and type (`<prefix>.<rfd_name>.scatter_plot.*` when there are several RFD tables).
 
     ![Scatter plots of RFD against partition per window](images/partition_rfd_scatter.png)
@@ -1040,7 +1045,7 @@ The example figures below are from mouse (mm39) SCAR-seq H3K27me3 of two clones 
 
 </details>
 
-The tests and their settings can be changed through the module's `ext.args`: `--violin_test` and `--newey_west_lag` for the violin plots, and `--profile_test_bin_size` (kb, default 5), `--profile_test_permutations` (default 5000), `--profile_test_threshold` (cluster-forming p-value, default 0.05) and `--seed` for the profile difference tests.
+The tests and their settings can be changed through the module's `ext.args`: `--violin_test` and `--newey_west_lag` for the violin plots, and `--profile_test_bin_size` (kb, default 5), `--profile_test_permutations` (default 5000), `--profile_test_threshold` (cluster-forming p-value, default 0.05) and `--seed` for the profile difference tests. The pooled profiles take `--pooled_bin_size` (kb, default: `--profile_test_bin_size`) and `--pooled_bootstrap` (number of resamples, default 1000).
 
 ## Aggregate analysis
 

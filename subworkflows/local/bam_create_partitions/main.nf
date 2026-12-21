@@ -637,8 +637,8 @@ workflow BAM_CREATE_PARTITIONS {
 
     // TODO: print for debugging
     ch_part_flt_to_plot
-        .map { meta_scar, scar_tsv, input_tsv, minusinput_tsv, okseq_rfd_file, initiation_zones ->
-            "${meta_scar}\t${scar_tsv}\t${input_tsv}\t${minusinput_tsv}\t${okseq_rfd_file}\t${initiation_zones}"
+        .map { meta_scar, scar_tsv, input_tsv, inputcorrected_tsv, okseq_rfd_file, initiation_zones ->
+            "${meta_scar}\t${scar_tsv}\t${input_tsv}\t${inputcorrected_tsv}\t${okseq_rfd_file}\t${initiation_zones}"
         }
         .collectFile( name: '17_scar_ch_partitions_to_plot.txt', newLine: true, sort: false, storeDir: "${params.outdir}/.debug/BAM_CREATE_PARTITIONS")
 
@@ -655,25 +655,25 @@ workflow BAM_CREATE_PARTITIONS {
     if (!skip_partition_group_plot) {
 
         ch_part_flt
-            .map { meta, scar_tsv, input_tsv, minusinput_tsv ->
-                [ meta.antibody, meta.averaged_brep, meta.signal_over_input, meta, scar_tsv, input_tsv, minusinput_tsv ]
+            .map { meta, scar_tsv, input_tsv, inputcorrected_tsv ->
+                [ meta.antibody, meta.averaged_brep, meta.signal_over_input, meta, scar_tsv, input_tsv, inputcorrected_tsv ]
             }
             .groupTuple(by: [0, 1, 2])
             // remove elements where there is only one biological replicate
-            .filter { antibody, averaged_brep, soi, metas, scar_tsvs, input_tsvs, minusinput_tsvs ->
+            .filter { antibody, averaged_brep, soi, metas, scar_tsvs, input_tsvs, inputcorrected_tsvs ->
                 scar_tsvs.size() > 1
             }
-            .map { antibody, averaged_brep, soi, metas, scar_tsvs, input_tsvs, minusinput_tsvs ->
+            .map { antibody, averaged_brep, soi, metas, scar_tsvs, input_tsvs, inputcorrected_tsvs ->
                 // Sort the samples by id, keeping each sample's files at the same position in every list
                 def order = (0..<metas.size()).toList().sort { i -> metas[i].id }
                 def sorted_metas = order.collect { i -> metas[i] }
                 // .flatten() here prevents the *nested* empty lists caused by saples wo_ipcontrol, which is not a valid path input value
                 def sorted_scar_tsvs = order.collect { i -> scar_tsvs[i] }.flatten()
                 def sorted_input_tsvs = order.collect { i -> input_tsvs[i] }.flatten()
-                def sorted_minusinput_tsvs = order.collect { i -> minusinput_tsvs[i] }.flatten()
+                def sorted_inputcorrected_tsvs = order.collect { i -> inputcorrected_tsvs[i] }.flatten()
                 def meta_clone = sorted_metas[0].clone()
                 meta_clone.id = meta_clone.exp_type + '_' + antibody + (averaged_brep ? '_bRep_avg' : '')
-                [ meta_clone, sorted_scar_tsvs, sorted_input_tsvs, sorted_minusinput_tsvs ]
+                [ meta_clone, sorted_scar_tsvs, sorted_input_tsvs, sorted_inputcorrected_tsvs ]
             }
             .combine(ch_okseq_rfd_file.map { it -> it[1] })
             .combine(ch_initiation_zones.map { it -> it[1] })
@@ -681,8 +681,8 @@ workflow BAM_CREATE_PARTITIONS {
 
         // TODO: print for debugging
         ch_part_flt_group_to_plot
-            .map { meta, scar_tsvs, input_tsvs, minusinput_tsvs, okseq_rfd_file, initiation_zones ->
-                "${meta}\t${scar_tsvs}\t${input_tsvs}\t${minusinput_tsvs}\t${okseq_rfd_file}\t${initiation_zones}"
+            .map { meta, scar_tsvs, input_tsvs, inputcorrected_tsvs, okseq_rfd_file, initiation_zones ->
+                "${meta}\t${scar_tsvs}\t${input_tsvs}\t${inputcorrected_tsvs}\t${okseq_rfd_file}\t${initiation_zones}"
             }
             .collectFile( name: '18_ch_part_flt_group_to_plot.txt', newLine: true, sort: false, storeDir: "${params.outdir}/.debug/BAM_CREATE_PARTITIONS")
 
